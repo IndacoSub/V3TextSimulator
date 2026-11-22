@@ -74,18 +74,13 @@ internal sealed partial class Operations
             using var d = new SaveFileDialog
             {
                 Title = "Salva progetto o converti formato", OverwritePrompt = true,
-                Filter = "Progetto completo JSON|*.json|Gettext PO|*.po|Testo TXT|*.txt|STX|*.stx|VO|*.vo|Excel XLSX|*.xlsx",
-                FileName = path is null ? "traduzione.json" : Path.GetFileNameWithoutExtension(path) + ".json",
+                Filter = "Gettext PO|*.po|Progetto completo JSON|*.json|Testo TXT|*.txt|STX|*.stx|VO|*.vo|Excel XLSX|*.xlsx",
+                FileName = path is null ? "traduzione" : Path.GetFileNameWithoutExtension(path),
                 InitialDirectory = path is null ? "" : Path.GetDirectoryName(path)
             };
             if (d.ShowDialog(this) != DialogResult.OK) return false;
             path = d.FileName;
         }
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        if ((ext is ".txt" or ".stx" || (ext == ".po" && _document.LanguageCount > 1)) && MessageBox.Show(this,
-            "TXT e STX salvano solo il testo finale; PO salva una sola lingua. Le battute non tradotte mantengono l'originale; quelle segnate vuote vengono svuotate.\n\n" +
-            "Per conservare originali, traduzioni e tutte le lingue, salva anche un progetto JSON. Continuare?",
-            "Conservazione del lavoro", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return false;
         return Safe(() => { _document.Save(path); UpdateStatus(); _status.Text = $"Salvato {Path.GetFileName(path)}"; });
     }
 

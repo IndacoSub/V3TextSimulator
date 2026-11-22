@@ -86,7 +86,7 @@ Opening PO, VO or XLSX automatically searches the document's folder and subfolde
 
 ## Documents and saving
 
-**PO is recommended for regular V3 translation and exchange. JSON is an optional complete project snapshot.** JSON preserves separate originals, all translation languages, intentionally empty completion states and the imported source template so metadata and structures can survive re-export. Save As currently proposes JSON; explicitly select Gettext PO for a PO working file.
+**PO is recommended for regular V3 translation and exchange. JSON is an optional complete project snapshot.** JSON preserves separate originals, all translation languages, intentionally empty completion states and the imported source template so metadata and structures can survive re-export. Save As proposes Gettext PO by default.
 
 | Format | Support and current limits |
 | --- | --- |

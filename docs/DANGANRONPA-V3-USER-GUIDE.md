@@ -199,7 +199,7 @@ For a team review, use the summary to compare surrounding dialogues rather than 
 | TXT | Quick plain-text input or readable export. | One dialogue per physical line; not a full translation-project backup. |
 | XLSX | Spreadsheet exchange when your team already uses it. | First worksheet uses ID, original and translation columns. Translation formula cells cannot be overwritten. `.xls` is unsupported. |
 
-**Save as / convert** currently proposes JSON. For your normal V3 PO workflow, explicitly choose **Gettext PO** and a `.po` filename. The recommendation to work in PO does not require removing JSON support.
+**Save as / convert** proposes Gettext PO. Choose the JSON project filter to save a complete snapshot.
 
 After saving under another name or format, that file becomes the current document. Subsequent `Ctrl+S` saves to that new path. If you keep both a JSON snapshot and a PO deliverable, save each deliberately when needed.
 
@@ -477,7 +477,6 @@ Changing the preview window size does not increase export resolution. The image 
 | Text is clipped or wraps differently from the source. | Check explicit line breaks, font, size and the optional wrapping setting. Preview wrapping does not edit saved text. |
 | Letters or punctuation are missing. | Choose a font that contains those glyphs. |
 | A saved PNG did not save my dialogue edits. | Image export and project save are separate; save the PO/JSON too. |
-| Save As produced JSON when I wanted PO. | Select the Gettext PO filter explicitly; JSON is the current dialog's initial proposal. |
 | An older VO contains several languages. | Select the intended one before exporting PO and retain a JSON snapshot for the others. |
 | Saving reports that the file changed externally. | Save under another name, compare versions and reopen the intended file. |
 | WAV playback finds nothing. | Check the voice metadata, exact filename, asset root and `Sound/Voices/DR` directory. |
