@@ -34,9 +34,10 @@ internal static class Program
             {
                 try
                 {
-                    CheckVariableOrder(editor);
+                    CheckVariableOrder(editor, folder.FullName);
                     await CheckPreview(editor, folder.FullName);
                     await CheckNavigation(editor);
+                    await CheckAutomaticReuseOnOpen(folder.FullName);
                     exitCode = 0;
                 }
                 catch (Exception error)
@@ -58,17 +59,31 @@ internal static class Program
         }
     }
 
-    private static void CheckVariableOrder(Operations editor)
+    private static void CheckVariableOrder(Operations editor, string fixture)
     {
         var categories = Find<ComboBox>(editor, "_category");
         var variables = Find<ListBox>(editor, "_variables");
         Equal("Tutte le categorie, Zeta, Alfa", string.Join(", ", categories.Items.Cast<string>()), "Category order");
         CheckTokens("VAR_ZETA, VAR_BETA, VAR_ALFA");
-        Find<TextBox>(editor, "_variableQuery").Text = "comune";
+        var query = Find<TextBox>(editor, "_variableQuery");
+        query.Text = "comune";
         CheckTokens("VAR_ZETA, VAR_BETA, VAR_ALFA");
         categories.SelectedIndex = 1;
         CheckTokens("VAR_ZETA, VAR_BETA");
-        Console.WriteLine("PASS dictionary file order, search and category filter");
+        query.Clear();
+        File.WriteAllText(Path.Combine(fixture, "vars_bak.txt"), """
+            // Orologi
+            VAR_PENDULUM, Pendolo
+            // Accessori
+            VAR_ZETA, Parola breve
+            """);
+        var reload = editor.MainMenuStrip!.Items.OfType<ToolStripMenuItem>()
+            .SelectMany(item => item.DropDownItems.OfType<ToolStripMenuItem>())
+            .Single(item => item.Name == "_reloadVariablesItem");
+        reload.PerformClick();
+        Equal("Tutte le categorie, Orologi, Accessori", string.Join(", ", categories.Items.Cast<string>()), "Category order after reloading");
+        CheckTokens("VAR_PENDULUM, VAR_ZETA");
+        Console.WriteLine("PASS dictionary file order, search, category filter and reload");
 
         void CheckTokens(string expected)
         {
@@ -107,9 +122,18 @@ internal static class Program
         if (!resolvedPixels.SequenceEqual(Encode(picture.Image!)))
             throw new InvalidOperationException(@"The token immediately after \n rendered differently from its resolved value.");
 
+        var renderedFrame = picture.Image;
+        var renderedText = translation.Text;
+        translation.Text = "Prova temporanea";
+        if (refresh.Text == cleanCaption) throw new InvalidOperationException("The temporary edit did not mark the preview as pending.");
+        translation.Text = renderedText;
+        Equal(cleanCaption, refresh.Text, "Indicator after restoring the displayed text");
+        if (!ReferenceEquals(renderedFrame, picture.Image))
+            throw new InvalidOperationException("Restoring the displayed text redrew the preview.");
+
         var assetRoot = Path.Combine(fixture, "preview-assets");
         var background = Path.Combine(assetRoot, "Graphics", "Backgrounds", "DR", "test-background.png");
-        var sprite = Path.Combine(assetRoot, "Graphics", "Sprites", "DR", "C000_Saiha", "anim001.png");
+        var sprite = Path.Combine(assetRoot, "Graphics", "Sprites", "DR", "SampleArchivist", "anim001.png");
         WriteArtwork(background, Color.DarkBlue, new Rectangle(0, 0, 64, 96));
         WriteArtwork(sprite, Color.Orange, new Rectangle(1, 2, 20, 30));
         CheckDecodedImages(sprite);
@@ -119,7 +143,7 @@ internal static class Program
         var backgrounds = controls.Controls.OfType<ComboBox>()
             .Single(combo => combo.Items.Cast<object>().Any(item => item.ToString() == "test-background"));
         backgrounds.SelectedIndex = 1;
-        preview.SetDialogue("C000_Saiha", "anim001", "", "");
+        preview.SetDialogue("SampleArchivist", "anim001", "", "");
         refresh.PerformClick();
         var artworkFrame = Encode(picture.Image!);
         if (artworkFrame.SequenceEqual(resolvedPixels)) throw new InvalidOperationException("The selected artwork was not drawn.");
@@ -212,6 +236,54 @@ internal static class Program
         previous.PerformClick();
         Equal(1m, line.Value, "Button activation without mouse input");
         Console.WriteLine("PASS duplicate Next and Previous clicks and non-mouse button activation");
+    }
+
+    private static async Task CheckAutomaticReuseOnOpen(string fixture)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(fixture, "po-reuse")).FullName;
+        var target = Path.Combine(folder, "working.po");
+        var donor = Path.Combine(folder, "glossary-source.po");
+        const string reviewed = "Testo approvato";
+        const string reused = "<CLT=cltSYSTEM>VAR_CLOCK_TOWER" + TranslationReuse.Marker;
+        File.WriteAllText(Path.Combine(folder, "vars_bak.txt"), "VAR_CLOCK_TOWER, Torre dell'orologio");
+        File.WriteAllText(target, """
+            msgctxt "0000 | station | Archivist"
+            msgid "<CLT=cltSYSTEM>Where is the clock tower?"
+            msgstr ""
+
+            msgctxt "0001 | station | Archivist"
+            msgid "The bell is quiet."
+            msgstr "Testo approvato"
+            """);
+        File.WriteAllText(donor, """
+            msgctxt "0010 | plaza | Archivist"
+            msgid "<CLT=cltSYSTEM>Where is the clock tower?"
+            msgstr "<CLT=cltSYSTEM>VAR_CLOCK_TOWER"
+
+            msgctxt "0011 | plaza | Archivist"
+            msgid "The bell is quiet."
+            msgstr "Una versione diversa"
+            """);
+        var donorBefore = File.ReadAllBytes(donor);
+        var targetBefore = File.ReadAllBytes(target);
+
+        using var editor = new Operations(target);
+        editor.Show();
+        var translation = Find<RichTextBox>(editor, "_translation");
+        var save = Find<Button>(editor, "_saveButton");
+        await WaitFor(() => save.Enabled && translation.Text == reused, "Automatic PO reuse on opening");
+        if (!File.ReadAllBytes(target).SequenceEqual(targetBefore))
+            throw new InvalidOperationException("Opening the editor overwrote the PO before Save.");
+
+        Find<Button>(editor, "_nextButton").PerformClick();
+        Equal(reviewed, translation.Text, "Previously approved translation after automatic reuse");
+        save.PerformClick();
+        var saved = TranslationDocument.Load(target).Entries;
+        Equal(reused, saved[0].Translation, "Reused token in the saved PO");
+        Equal(reviewed, saved[1].Translation, "Previously approved translation in the saved PO");
+        if (!File.ReadAllBytes(donor).SequenceEqual(donorBefore))
+            throw new InvalidOperationException("Automatic reuse modified the donor PO.");
+        Console.WriteLine("PASS opening a PO reuses a glossary token and preserves reviewed translations on save");
     }
 
     private static async Task ClickWithMouse(Button button, int count)

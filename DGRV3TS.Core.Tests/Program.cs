@@ -42,6 +42,9 @@ try
     Test("AutoTL donor filtering, speaker fallback and whole-token case variants", () => AutoTlRegressionTests.Run(folder));
     Test("AutoTL reuses PO-only translations containing a dictionary variable", () => AutoTlRegressionTests.RunPoOnly(folder));
     Test("AutoTL pairs aligned TXT exports with PO originals and accepts new glossary tokens", () => AutoTlRegressionTests.RunPairedTxt(folder));
+    Test("AutoTL deduplicates reviewed candidates and retains actual conflicts", () => AutoTlWorkflowTests.CheckConflicts(folder));
+    Test("AutoTL rejects reordered PO/TXT pairs with equal row counts", () => AutoTlWorkflowTests.CheckPairedFiles(folder));
+    Test("AutoTL preserves glossary tokens and line breaks through PO save and preview", () => AutoTlWorkflowTests.CheckSavedTranslation(folder));
     Test("Recursive variables, nested MAKE calls, alternate values and expansion safety", () => VariableExpansionTests.Run(folder));
     Test("Escaped line breaks preserve and separate variable and MAKE tokens", () => VariableExpansionTests.RunEscapedLineBreaks(folder));
     Test("v25 PO context: arbitrary line IDs, origin, speaker, expression and voice at EOF", () =>
