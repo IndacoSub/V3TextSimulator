@@ -4,6 +4,8 @@ namespace DGRV3TS.Core;
 
 internal static class GameTextEscapes
 {
+    public static string NormalizeLineBreaks(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
     // Let token scanners see line breaks while keeping their offsets in the original text.
     public static string MaskLineBreaks(string text)
     {
@@ -35,7 +37,7 @@ internal static class GameTextEscapes
                 index += length;
             }
         }
-        return result.ToString().Replace("\r\n", "\n").Replace('\r', '\n');
+        return NormalizeLineBreaks(result.ToString());
     }
 
     private static int ReadEscape(ReadOnlySpan<char> text, out char value)

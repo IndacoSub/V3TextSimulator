@@ -149,7 +149,10 @@ internal sealed partial class Operations
             _document.UpdateTranslation(entry, Normalize(_translation.Text));
             if (statusChanged) UpdateStatus();
             if (_preview is { IsDisposed: false } && !_previewOriginal.Checked)
+            {
                 SetPreviewPending(entry.DisplayText() != _previewRenderedText);
+                UpdateLivePreview();
+            }
             _pendingCardEntry = entry;
             _editFeedback.Stop();
             _editFeedback.Start();
@@ -207,6 +210,7 @@ internal sealed partial class Operations
         _resolve.CheckedChanged += (_, _) => UpdatePreview();
         _alternate.CheckedChanged += (_, _) => { FilterVariables(); UpdatePreview(); };
         _previewOriginal.CheckedChanged += (_, _) => UpdatePreview();
+        _livePreview.CheckedChanged += (_, _) => UpdateLivePreview();
         _query.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { FindNext(); e.SuppressKeyPress = true; } };
         _line.Enter += (_, _) => StopAutoplay();
         _query.Enter += (_, _) => StopAutoplay();

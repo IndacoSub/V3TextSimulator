@@ -48,7 +48,7 @@ public sealed partial class TranslationDocument
         var offsets = new Dictionary<string, uint>(StringComparer.Ordinal); var pointers = new List<uint>();
         foreach (var entry in Entries)
         {
-            var value = ExportText(entry);
+            var value = TranslationTools.EscapeLineBreaks(ExportText(entry));
             if (value.Contains('\0')) throw new InvalidDataException("STX non può contenere caratteri NUL.");
             if (!offsets.TryGetValue(value, out var offset))
             {

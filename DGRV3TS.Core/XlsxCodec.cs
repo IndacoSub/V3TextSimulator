@@ -71,9 +71,10 @@ public sealed partial class TranslationDocument
         minimumLanguageCount = Math.Max(minimumLanguageCount, maximum - 2);
         foreach (var (number, values) in rows)
         {
+            var original = values.GetValueOrDefault(2, "");
             var translations = Enumerable.Range(3, maximum - 2).Select(c => values.GetValueOrDefault(c, "")).ToList();
-            Add(new TranslationEntry { Id = values.GetValueOrDefault(1, number.ToString()), Original = values.GetValueOrDefault(2, ""), Translation = translations[0] }, translations);
-            worksheetRows.Add(number); originalCells.Add(translations.ToList());
+            Add(new TranslationEntry { Id = values.GetValueOrDefault(1, number.ToString()), Original = original, Translation = translations[0] }, translations);
+            worksheetRows.Add(number); originalCells.Add([original, .. translations]);
         }
     }
 
@@ -111,6 +112,15 @@ public sealed partial class TranslationDocument
         cell.Add(new XElement(Spreadsheet + "is", new XElement(Spreadsheet + "t", new XAttribute(XNamespace.Xml + "space", "preserve"), value)));
     }
 
+    private static void EscapeCellLineBreaks(XElement row, int column, int number, string text)
+    {
+        var value = TranslationTools.EscapeLineBreaks(text);
+        if (text == value) return;
+        var reference = ColumnName(column) + number;
+        var cell = row.Elements(Spreadsheet + "c").FirstOrDefault(c => (string?)c.Attribute("r") == reference);
+        if (cell?.Element(Spreadsheet + "f") is null) SetCell(row, column, number, value);
+    }
+
     private byte[] WriteXlsx()
     {
         using var memory = new MemoryStream();
@@ -140,11 +150,18 @@ public sealed partial class TranslationDocument
                 if (number > 1048576) throw new InvalidDataException("Superato il limite di righe XLSX.");
                 var row = data.Elements(Spreadsheet + "row").FirstOrDefault(r => (int?)r.Attribute("r") == number);
                 if (row is null) { row = new XElement(Spreadsheet + "row", new XAttribute("r", number)); data.Add(row); }
-                if (workbookBytes is null || i >= worksheetRows.Count) { SetCell(row, 1, number, Entries[i].Id); SetCell(row, 2, number, Entries[i].Original); }
+                if (i >= worksheetRows.Count)
+                {
+                    SetCell(row, 1, number, Entries[i].Id);
+                    SetCell(row, 2, number, TranslationTools.EscapeLineBreaks(Entries[i].Original));
+                }
+                else EscapeCellLineBreaks(row, 2, number, originalCells[i][0]);
                 for (var language = 0; language < languages[i].Count; language++)
                 {
-                    if (i < originalCells.Count && language < originalCells[i].Count && languages[i][language] == originalCells[i][language]) continue;
-                    SetCell(row, language + 3, number, languages[i][language]);
+                    var text = languages[i][language];
+                    if (i < originalCells.Count && language + 1 < originalCells[i].Count && text == originalCells[i][language + 1])
+                        EscapeCellLineBreaks(row, language + 3, number, text);
+                    else SetCell(row, language + 3, number, TranslationTools.EscapeLineBreaks(text));
                 }
             }
             if (workbookBytes is not null) archive.GetEntry(worksheetPath)?.Delete();

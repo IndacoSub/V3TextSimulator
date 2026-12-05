@@ -13,6 +13,18 @@ public sealed class TranslationEntry
     public string Translation { get; set; } = "";
     public bool HasTranslation { get; set; }
 
+    internal TranslationEntry WithNormalizedLineBreaks()
+    {
+        var original = GameTextEscapes.NormalizeLineBreaks(Original);
+        var translation = GameTextEscapes.NormalizeLineBreaks(Translation);
+        if (original == Original && translation == Translation) return this;
+
+        var copy = (TranslationEntry)MemberwiseClone();
+        copy.Original = original;
+        copy.Translation = translation;
+        return copy;
+    }
+
     /// <summary>The final text, preserving an intentional blank instead of falling back to the original.</summary>
     public string DisplayText(bool original = false) => original || !HasTranslation && Translation.Length == 0 ? Original : Translation;
 }

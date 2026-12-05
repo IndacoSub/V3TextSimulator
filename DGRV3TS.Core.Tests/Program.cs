@@ -47,6 +47,7 @@ try
     Test("AutoTL preserves glossary tokens and line breaks through PO save and preview", () => AutoTlWorkflowTests.CheckSavedTranslation(folder));
     Test("Recursive variables, nested MAKE calls, alternate values and expansion safety", () => VariableExpansionTests.Run(folder));
     Test("Escaped line breaks preserve and separate variable and MAKE tokens", () => VariableExpansionTests.RunEscapedLineBreaks(folder));
+    Test("Dialogue exports preserve row counts and escape line breaks in every format", () => ExportLineBreakTests.Run(folder));
     Test("v25 PO context: arbitrary line IDs, origin, speaker, expression and voice at EOF", () =>
     {
         var path = Write("source.po", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\n#. context note\n#: chapter:9\nmsgctxt \"107 | c00_001 | C000_Saiha | anim005 | vic_Saiha_001\"\nmsgid \"\"\n\"Hello \\\"world\\\"\\n\"\n\"<NAME> \\\\ end\"\nmsgstr \"Ciao\"\n\nmsgctxt \"55555 | AI_intro | AI_Aiba | vic_Aiba_001\"\nmsgid \"Second\"\nmsgstr \"\"");
@@ -111,7 +112,7 @@ try
         doc.UpdateTranslation(doc.Entries[1], "Italia\n<NAME>"); doc.Save(PathOf("roundtrip.stx"));
         var read = TranslationDocument.Load(PathOf("roundtrip.stx"));
         Equal("42", read.Entries[0].Id); Equal("99", read.Entries[1].Id); Equal("100", read.Entries[2].Id);
-        Equal("", read.Entries[0].Original); Equal("Italia\n<NAME>", read.Entries[1].Original); Equal("日本\n<NAME>", read.Entries[2].Original);
+        Equal("", read.Entries[0].Original); Equal(@"Italia\n<NAME>", read.Entries[1].Original); Equal(@"日本\n<NAME>", read.Entries[2].Original);
         Equal(0x12345678u, BitConverter.ToUInt32(File.ReadAllBytes(PathOf("roundtrip.stx")), 4));
         doc.Save(PathOf("stx-project.json")); TranslationDocument.Load(PathOf("stx-project.json")).Save(PathOf("stx-json-export.stx"));
         Equal("99", TranslationDocument.Load(PathOf("stx-json-export.stx")).Entries[1].Id);
@@ -161,7 +162,7 @@ try
         var read = TranslationDocument.Load(PathOf("source.xlsx")); Equal(1, read.Entries.Count); Equal(2, read.LanguageCount);
         Equal("777", read.Entries[0].Id); Equal("Hello", read.Entries[0].Original); Equal("Ciao", read.Entries[0].Translation);
         read.SelectLanguage(1); Equal("Bonjour", read.Entries[0].Translation); read.UpdateTranslation(read.Entries[0], "日本\n<NAME>");
-        read.Save(PathOf("roundtrip.xlsx")); var again = TranslationDocument.Load(PathOf("roundtrip.xlsx")); again.SelectLanguage(1); Equal("日本\n<NAME>", again.Entries[0].Translation);
+        read.Save(PathOf("roundtrip.xlsx")); var again = TranslationDocument.Load(PathOf("roundtrip.xlsx")); again.SelectLanguage(1); Equal(@"日本\n<NAME>", again.Entries[0].Translation);
         using var archive2 = ZipFile.OpenRead(PathOf("roundtrip.xlsx")); Check(archive2.GetEntry("custom/metadata.txt") is not null, "XLSX metadata lost");
     });
     Test("XLSX sparse rows and formula cells remain safe when adding a native row", () =>
@@ -218,7 +219,7 @@ try
         doc.Save(PathOf("blank-project.json")); var native = TranslationDocument.Load(PathOf("blank-project.json"));
         Equal(true, native.Entries[1].HasTranslation); Equal(false, native.Entries[2].HasTranslation);
         native.Save(PathOf("blank-export.stx")); var read = TranslationDocument.Load(PathOf("blank-export.stx"));
-        Equal("", read.Entries[1].Original); Equal("日本\n<NAME>", read.Entries[2].Original);
+        Equal("", read.Entries[1].Original); Equal(@"日本\n<NAME>", read.Entries[2].Original);
         var multi = TranslationDocument.Load(PathOf("source.vo"));
         multi.SelectLanguage(1); multi.UpdateTranslation(multi.Entries[0], "");
         multi.SelectLanguage(0); Equal("Ciao", multi.Entries[0].Translation); Equal(true, multi.Entries[0].HasTranslation);

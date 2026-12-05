@@ -43,6 +43,7 @@ internal sealed partial class Operations
     private CheckBox _resolve;
     private CheckBox _alternate;
     private CheckBox _previewOriginal;
+    private CheckBox _livePreview;
     private CheckBox _untranslated;
     private StatusStrip _statusStrip;
     private ToolStripStatusLabel _status;
@@ -163,6 +164,7 @@ internal sealed partial class Operations
         _resolve = new CheckBox();
         _alternate = new CheckBox();
         _previewOriginal = new CheckBox();
+        _livePreview = new CheckBox();
         _untranslated = new CheckBox();
         _statusStrip = new StatusStrip();
         _status = new ToolStripStatusLabel();
@@ -303,6 +305,7 @@ internal sealed partial class Operations
         _resolve.Name = "_resolve";
         _alternate.Name = "_alternate";
         _previewOriginal.Name = "_previewOriginal";
+        _livePreview.Name = "_livePreview";
         _untranslated.Name = "_untranslated";
         _statusStrip.Name = "_statusStrip";
         _status.Name = "_status";
@@ -919,6 +922,11 @@ internal sealed partial class Operations
         _previewOriginal.AccessibleName = "Anteprima originale";
         _previewOriginal.TabIndex = 2;
         _previewOriginal.Margin = new Padding(0, 7, 12, 4);
+        _livePreview.Text = "Anteprima in tempo reale";
+        _livePreview.AutoSize = true;
+        _livePreview.AccessibleName = _livePreview.Text;
+        _livePreview.TabIndex = 3;
+        _livePreview.Margin = new Padding(0, 7, 12, 4);
         _metadata.Text = "Apri un file per iniziare a tradurre.";
         _metadata.Dock = DockStyle.Fill;
         _metadata.AutoEllipsis = true;
@@ -1065,6 +1073,7 @@ internal sealed partial class Operations
         _previewOptions.Controls.Add(_resolve);
         _previewOptions.Controls.Add(_alternate);
         _previewOptions.Controls.Add(_previewOriginal);
+        _previewOptions.Controls.Add(_livePreview);
         _variableLayout.Dock = DockStyle.Fill;
         _variableLayout.ColumnCount = 1;
         _variableLayout.RowCount = 7;

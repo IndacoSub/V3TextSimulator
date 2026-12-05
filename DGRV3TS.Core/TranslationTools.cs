@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DGRV3TS.Core;
@@ -71,5 +72,31 @@ public static class TranslationTools
     {
         ArgumentNullException.ThrowIfNull(text);
         return GameTextEscapes.Expand(PreviewControls.Replace(text, ""));
+    }
+
+    /// <summary>Encodes dialogue line breaks for formats that store game text directly.</summary>
+    public static string EscapeLineBreaks(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        text = GameTextEscapes.NormalizeLineBreaks(text);
+        var index = text.IndexOf('\n');
+        if (index < 0) return text;
+
+        var result = new StringBuilder(text.Length);
+        var start = 0;
+        while (index >= 0)
+        {
+            // A literal "\r" before the break must not become part of a game-style CRLF escape.
+            var slashEnd = index > start && text[index - 1] == 'r' ? index - 1 : index;
+            var slashStart = slashEnd;
+            while (slashStart > start && text[slashStart - 1] == '\\') slashStart--;
+            result.Append(text.AsSpan(start, slashEnd - start));
+            if ((slashEnd - slashStart) % 2 != 0) result.Append('\\');
+            result.Append(text.AsSpan(slashEnd, index - slashEnd));
+            result.Append(@"\n");
+            start = index + 1;
+            index = text.IndexOf('\n', start);
+        }
+        return result.Append(text.AsSpan(start)).ToString();
     }
 }

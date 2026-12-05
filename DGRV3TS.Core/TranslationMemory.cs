@@ -7,7 +7,8 @@ public sealed record TranslationSuggestion(string Text, string SourceFile, strin
 
 /// <summary>
 /// Indexes completed translations in local files. No network translation is performed and
-/// source documents are never changed while scanning. Suggestions require an exact original.
+/// source documents are never changed while scanning. Suggestions match the original text
+/// with equivalent line break encodings.
 /// </summary>
 public sealed class TranslationMemory
 {
@@ -124,7 +125,7 @@ public sealed class TranslationMemory
         void AddCandidate(TranslationEntry entry, string translation, string path, int language)
         {
             if (string.IsNullOrWhiteSpace(entry.Original) || string.IsNullOrWhiteSpace(translation)) return;
-            var key = (entry.Original, language);
+            var key = (TranslationTools.EscapeLineBreaks(entry.Original), language);
             if (!entries.TryGetValue(key, out var candidates)) entries[key] = candidates = new();
             // Keep donor identities until exclusions and speaker preference are applied.
             if (candidates.Any(candidate => candidate.Text == translation
@@ -148,9 +149,12 @@ public sealed class TranslationMemory
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var entry = po.Entries[index];
+                    if (!TranslationReuse.IsUntranslated(entry)) continue;
                     var text = export.Entries[index].Original;
-                    if (!TranslationReuse.IsUntranslated(entry) ||
-                        TranslationReuse.CandidateText(text) == TranslationDocument.ToTxtLine(entry.Original)) continue;
+                    var body = TranslationReuse.CandidateText(text);
+                    // Legacy exports did not protect a backslash immediately before a line break.
+                    if (body == TranslationTools.EscapeLineBreaks(entry.Original)
+                        || body == GameTextEscapes.NormalizeLineBreaks(entry.Original).Replace("\n", "\\n")) continue;
                     AddCandidate(entry, text, path, 0);
                 }
             }
@@ -190,7 +194,8 @@ public sealed class TranslationMemory
         ArgumentNullException.ThrowIfNull(original);
         ArgumentNullException.ThrowIfNull(speaker);
         if (language < 0) throw new ArgumentOutOfRangeException(nameof(language));
-        if (!suggestions.TryGetValue((original, language), out var candidates)) return Array.Empty<TranslationSuggestion>();
+        if (!suggestions.TryGetValue((TranslationTools.EscapeLineBreaks(original), language), out var candidates))
+            return Array.Empty<TranslationSuggestion>();
         IEnumerable<TranslationSuggestion> matches = candidates.Where(eligible).ToArray();
         if (speaker.Length != 0)
         {

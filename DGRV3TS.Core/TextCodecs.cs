@@ -6,7 +6,7 @@ namespace DGRV3TS.Core;
 public sealed partial class TranslationDocument
 {
     private sealed record PoMetadata(string Id, string Origin, string Speaker, string Expression, string Voice);
-    private sealed record PoRecord(List<string> Lines, int Start, int End, int ContextStart, int ContextEnd, int OriginalStart, string Context, PoMetadata Metadata);
+    private sealed record PoRecord(List<string> Lines, int Start, int End, int ContextStart, int ContextEnd, int OriginalStart, int OriginalEnd, string Context, PoMetadata Metadata);
     private readonly Dictionary<TranslationEntry, PoRecord> poRecords = [];
     private readonly List<string> poHeaders = [];
     private bool txtBraces;
@@ -21,7 +21,7 @@ public sealed partial class TranslationDocument
             if (lines.Count == 0) continue;
             if (lines.Any(l => l.StartsWith("msgid_plural ", StringComparison.Ordinal) || l.StartsWith("msgstr[", StringComparison.Ordinal)))
                 throw new NotSupportedException("PO con plurali non supportato: le traduzioni non verranno scartate.");
-            var original = PoField(lines, "msgid", out var originalStart, out _);
+            var original = PoField(lines, "msgid", out var originalStart, out var originalEnd);
             var translation = PoField(lines, "msgstr", out var start, out var end);
             var context = PoField(lines, "msgctxt", out var contextStart, out var contextEnd);
             if (original is null || start < 0)
@@ -50,7 +50,7 @@ public sealed partial class TranslationDocument
                 Expression = expression, Voice = voice, Original = original, Translation = translation ?? ""
             };
             Add(entry);
-            poRecords.Add(entry, new PoRecord(lines, start, end, contextStart, contextEnd, originalStart, context ?? "", MetadataOf(entry)));
+            poRecords.Add(entry, new PoRecord(lines, start, end, contextStart, contextEnd, originalStart, originalEnd, context ?? "", MetadataOf(entry)));
         }
     }
 
@@ -103,6 +103,8 @@ public sealed partial class TranslationDocument
         .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\b", "\\b")
         .Replace("\f", "\\f").Replace("\v", "\\v").Replace("\a", "\\a") + "\"";
 
+    private static string QuoteDialogue(string text) => Quote(GameTextEscapes.NormalizeLineBreaks(text));
+
     private static PoMetadata MetadataOf(TranslationEntry entry) => new(entry.Id, entry.Origin, entry.Speaker, entry.Expression, entry.Voice);
 
     private static string EntryContext(TranslationEntry entry, bool preserveContext = true)
@@ -129,9 +131,12 @@ public sealed partial class TranslationDocument
             {
                 var lines = raw.Lines.ToList();
                 var replacements = new List<(int Start, int End, string Text)>
-                { (raw.Start, raw.End, "msgstr " + Quote(entry.Translation)) };
+                {
+                    (raw.Start, raw.End, "msgstr " + QuoteDialogue(entry.Translation)),
+                    (raw.OriginalStart, raw.OriginalEnd, "msgid " + QuoteDialogue(entry.Original))
+                };
                 var metadataChanged = MetadataOf(entry) != raw.Metadata;
-                if (metadataChanged || entry.Context != raw.Context)
+                if (metadataChanged || entry.Context != raw.Context || raw.ContextEnd - raw.ContextStart > 1)
                 {
                     var context = metadataChanged ? EntryContext(entry, preserveContext: false) : entry.Context;
                     var contextStart = raw.ContextStart >= 0 ? raw.ContextStart : raw.OriginalStart;
@@ -146,7 +151,7 @@ public sealed partial class TranslationDocument
                 }
                 blocks.Add(string.Join(newline, lines));
             }
-            else blocks.Add("msgctxt " + Quote(EntryContext(entry)) + newline + "msgid " + Quote(entry.Original) + newline + "msgstr " + Quote(entry.Translation));
+            else blocks.Add("msgctxt " + Quote(EntryContext(entry)) + newline + "msgid " + QuoteDialogue(entry.Original) + newline + "msgstr " + QuoteDialogue(entry.Translation));
         }
         return string.Join(newline + newline, blocks) + newline;
     }
@@ -164,13 +169,11 @@ public sealed partial class TranslationDocument
 
     private string WriteTxt()
     {
-        var lines = Entries.Select(e => ToTxtLine(ExportText(e))).ToList();
+        var lines = Entries.Select(e => TranslationTools.EscapeLineBreaks(ExportText(e))).ToList();
         // Keep imported TXT wrappers; v25 export from structured formats uses braces.
         if (txtBraces || sourceExtension != ".txt") { lines.Insert(0, "{"); lines.Add("}"); }
         return string.Join(newline, lines) + (txtFinalNewline ? newline : "");
     }
-
-    internal static string ToTxtLine(string text) => text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\\n");
 
     private static string ExportText(TranslationEntry entry) => entry.HasTranslation || entry.Translation.Length > 0 ? entry.Translation : entry.Original;
 }

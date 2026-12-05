@@ -36,6 +36,7 @@ internal sealed class DialoguePreviewWindow : Form
     private CancellationTokenSource? voiceCancellation;
     private int audioGeneration;
     private readonly System.Windows.Forms.Timer renderTimer = new() { Interval = 90 };
+    private bool textRenderPending;
     private PrivateFontCollection? customFont;
     private FontFamily family = FontFamily.GenericSansSerif;
     private bool ownsFamily;
@@ -416,9 +417,20 @@ internal sealed class DialoguePreviewWindow : Form
         return new Font(family, Math.Clamp(points, 1, 120), style, GraphicsUnit.Point);
     }
 
-    private void QueueRender()
+    public void QueueTextRender() => QueueRender(typing: true);
+
+    public void CancelTextRender()
+    {
+        if (!textRenderPending) return;
+        textRenderPending = false;
+        renderTimer.Stop();
+    }
+
+    private void QueueRender(bool typing = false)
     {
         if (binding || IsDisposed) return;
+        if (typing && renderTimer.Enabled && !textRenderPending) return;
+        textRenderPending = typing;
         renderTimer.Stop();
         renderTimer.Start();
     }
@@ -427,6 +439,7 @@ internal sealed class DialoguePreviewWindow : Form
     {
         if (IsDisposed) return false;
         renderTimer.Stop();
+        textRenderPending = false;
         var rendered = Safe(() =>
         {
             var image = new Bitmap(1280, 720, PixelFormat.Format32bppArgb);

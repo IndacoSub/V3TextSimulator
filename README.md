@@ -26,7 +26,7 @@ The vertical summary opens when a document is loaded. It can be closed and reope
 
 Simple view hides the original pane, variable Insert/Load/Reload buttons, Copy Original, Suggestions and the search/autoplay toolbar (query, Find Next, untranslated filter, Replace, Play/Resume, Pause, Stop and seconds). The variable list, its filter and categories remain visible; double-click and its context menu remain available. Hidden commands are still accessible through menus or extended view. `Ctrl+F` opens extended view before focusing text search. Placeholder warnings remain available in the status bar; clicking the warning count expands their details.
 
-The main window's **Dialogues** and **Preview** buttons reopen the respective secondary windows. While editing, the **↻** button gains a `*` when the displayed text needs a refresh. Press it to redraw with the current text. Changing dialogue or preview options also redraws the image. The preview can be resized down to 480×300, and the rendering/screenshot canvas stays at 1280×720.
+The main window's **Dialogues** and **Preview** buttons reopen the respective secondary windows. While editing, the **↻** button gains a `*` when the displayed text needs a refresh. Press it to redraw with the current text, or check **Anteprima in tempo reale** to redraw automatically after a short typing pause. Changing dialogue or preview options also redraws the image. The preview can be resized down to 480×300, and the rendering/screenshot canvas stays at 1280×720.
 
 The preview image is the bottommost content of its window, with controls and status above it. It keeps its proportions and aligns to the bottom when resized; any unused vertical space appears above the image.
 
@@ -80,7 +80,7 @@ Opening PO, VO or XLSX automatically searches the document's folder and subfolde
 
 **Index memory from folder** explicitly selects a different folder. Both paths recursively read PO/VO/XLSX/JSON translations and paired TXT exports without modifying their files. A TXT can supply missing translations when a PO with the same basename is beside it, the two files have the same number of dialogues and the PO has explicit sequential IDs starting at 0 or 1. The current PO can supply these originals for its TXT companion. Its own translations, build directories, game assets and symbolic links are excluded as donors.
 
-Suggestions match the exact original and translation-language index, preferring the same speaker. Automatic reuse checks tags and protected placeholders before applying a candidate. A known `VAR_` glossary token can express translated text even when the source has no such token. Manually reviewed suggestions can be accepted after a warning.
+Suggestions match the original and translation-language index, preferring the same speaker. A line break and its game-style `\n` encoding match across formats. Automatic reuse checks tags and protected placeholders before applying a candidate. A known `VAR_` glossary token can express translated text even when the source has no such token. Manually reviewed suggestions can be accepted after a warning.
 
 **Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
 
@@ -99,6 +99,8 @@ Suggestions match the exact original and translation-language index, preferring 
 | XLSX | First worksheet: headers in row 1, A = ID/OFFSET, B = original, C onward = translations. Languages defined only in headers remain selectable even if every translation is blank; older JSON projects recover these columns from their embedded workbook. Other worksheets and imported workbook parts are preserved. Changed translation formula cells cannot be overwritten. Legacy `.xls` is not supported. |
 
 TXT and STX store only final text: untranslated rows retain the source; intentionally empty rows are cleared. Keep a JSON project to preserve the original/translation comparison. Exporting originals produces a copy without changing the open document.
+
+Dialogue line breaks are serialized as `\n` in PO, VO and JSON. PO also writes each dialogue field on a single physical line. TXT, STX and XLSX store game-style `\n` inside dialogue values. Unedited spreadsheet formulas are preserved.
 
 Saving writes a temporary file first and keeps the previous version as `<filename>.bak`. If another program changes or removes the open file, saving refuses to overwrite it: save under another name and compare the versions. There is no automatic disk save, and `.bak` retains only one previous version. Opening or closing a modified document offers save, discard or cancel.
 

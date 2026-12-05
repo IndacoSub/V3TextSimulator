@@ -78,6 +78,13 @@ internal sealed partial class Operations
 
     private string GetRawPreviewText() => Current?.DisplayText(_previewOriginal.Checked) ?? "";
 
+    private void UpdateLivePreview()
+    {
+        if (_preview is not { IsDisposed: false } preview) return;
+        if (_livePreview.Checked && _previewPending && !_previewOriginal.Checked) preview.QueueTextRender();
+        else preview.CancelTextRender();
+    }
+
     private (string Text, bool SourceLanguage) GetPreviewText()
     {
         var text = GetRawPreviewText();

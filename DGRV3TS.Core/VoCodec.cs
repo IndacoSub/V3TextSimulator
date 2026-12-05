@@ -63,8 +63,9 @@ public sealed partial class TranslationDocument
             lines.Add("Lines: " + (10 + comments.Count + translations.Count));
             lines.Add("Number of comments: " + comments.Count); lines.Add("Comments:"); lines.AddRange(comments);
             lines.Add("File: " + entry.Origin); lines.Add("Line: " + entry.Id); lines.Add("Character: " + entry.Speaker);
-            lines.Add("Original message length: " + entry.Original.Length); lines.Add("Original message: " + Quote(entry.Original));
-            lines.Add("Number of translations: " + translations.Count); lines.Add("Translations:"); lines.AddRange(translations.Select(Quote)); lines.Add("");
+            var original = GameTextEscapes.NormalizeLineBreaks(entry.Original);
+            lines.Add("Original message length: " + original.Length); lines.Add("Original message: " + Quote(original));
+            lines.Add("Number of translations: " + translations.Count); lines.Add("Translations:"); lines.AddRange(translations.Select(QuoteDialogue)); lines.Add("");
         }
         return string.Join(newline, lines);
     }

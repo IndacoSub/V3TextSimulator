@@ -131,6 +131,25 @@ internal static class Program
         if (!ReferenceEquals(renderedFrame, picture.Image))
             throw new InvalidOperationException("Restoring the displayed text redrew the preview.");
 
+        var live = Find<CheckBox>(editor, "_livePreview");
+        Equal(false, live.Checked, "Live preview default");
+        translation.Text = "In attesa di aggiornamento";
+        live.Checked = true;
+        await WaitFor(() => !ReferenceEquals(renderedFrame, picture.Image), "Live preview enabled");
+        Equal(cleanCaption, refresh.Text, "Indicator cleared after live render");
+
+        var liveFrame = picture.Image;
+        translation.Text = "Modifica mentre l'anteprima è attiva";
+        await WaitFor(() => !ReferenceEquals(liveFrame, picture.Image), "Live preview while editing");
+        liveFrame = picture.Image;
+        translation.Text = renderedText;
+        live.Checked = false;
+        await Task.Delay(250);
+        if (!ReferenceEquals(liveFrame, picture.Image))
+            throw new InvalidOperationException("Disabling live preview did not cancel its queued render.");
+        refresh.PerformClick();
+        Equal(cleanCaption, refresh.Text, "Manual refresh after disabling live preview");
+
         var assetRoot = Path.Combine(fixture, "preview-assets");
         var background = Path.Combine(assetRoot, "Graphics", "Backgrounds", "DR", "test-background.png");
         var sprite = Path.Combine(assetRoot, "Graphics", "Sprites", "DR", "SampleArchivist", "anim001.png");
