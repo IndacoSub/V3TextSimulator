@@ -40,6 +40,7 @@ try
     Test("WRD five-operand CHR, label-table boundaries and exact LOC metadata", () => WrdLayoutTests.Run(folder));
     Test("v25 automatic translation reuse and marker safety", () => TranslationReuseTests.Run(folder));
     Test("AutoTL donor filtering, speaker fallback and whole-token case variants", () => AutoTlRegressionTests.Run(folder));
+    Test("AutoTL pairs aligned TXT exports with PO originals and accepts new glossary tokens", () => AutoTlRegressionTests.RunPairedTxt(folder));
     Test("Recursive variables, nested MAKE calls, alternate values and expansion safety", () => VariableExpansionTests.Run(folder));
     Test("Escaped line breaks preserve and separate variable and MAKE tokens", () => VariableExpansionTests.RunEscapedLineBreaks(folder));
     Test("v25 PO context: arbitrary line IDs, origin, speaker, expression and voice at EOF", () =>

@@ -414,9 +414,9 @@ AutoTL reuses existing local translations. It does **not** contact an online tra
 
 When you open PO, VO or XLSX, automatic reuse can scan the document's folder and subfolders. Turn off **Reuse translations automatically on open** if you want to translate from scratch or control indexing manually. Otherwise, review any changes applied during opening before treating the file as untouched.
 
-To choose another source folder, use **Index memory from folder**. The scanner reads supported PO/VO/XLSX/JSON documents without modifying them. Build folders, application assets, symbolic links and the current document are excluded.
+To choose another source folder or rescan newly added files, use **Index memory from folder**. The scanner reads PO/VO/XLSX/JSON documents and paired TXT exports. A TXT export can supply translations for blank entries in a PO with the same basename and dialogue count next to it. The PO must have explicit dialogue IDs in file order starting at 0 or 1. A TXT needs its paired PO because it contains only the final text. Build folders, application assets, symbolic links and translations from the open document are excluded as donors.
 
-Candidates match the exact original and translation-language index. Eligible same-speaker translations are preferred. Automatic filling requires compatible protected placeholders; a source-text copy is not treated as a new translation. Different valid texts remain a conflict instead of being silently chosen.
+Candidates match the exact original and translation-language index. Eligible same-speaker translations are preferred. Automatic filling requires compatible tags and protected placeholders. A dictionary-defined `VAR_` token can express new translated text. Source-text copies are skipped. Different valid texts remain a conflict instead of being silently chosen.
 
 Use **Suggestions** to inspect candidates and source files for the current dialogue. Manually selecting an incompatible suggestion requires reviewing its placeholder warning. **Fill untranslated from memory** fills only unique candidates and leaves conflicts for manual review.
 

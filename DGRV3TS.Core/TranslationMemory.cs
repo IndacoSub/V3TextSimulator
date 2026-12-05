@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace DGRV3TS.Core;
 
 /// <summary>A previous human translation, retaining its source for review.</summary>
@@ -32,8 +34,9 @@ public sealed class TranslationMemory
     }
 
     /// <summary>
-    /// Recursively scans a selected directory, excluding the current document, application
-    /// assets, build outputs and symbolic links. Invalid or unreadable files become warnings.
+    /// Recursively scans a selected directory, including aligned TXT exports paired with a PO.
+    /// The current document may supply original text for a pair, but never donor translations.
+    /// Asset directories, build outputs and symbolic links are skipped.
     /// Cancellation propagates to the caller without returning a partially built index.
     /// </summary>
     public static TranslationMemory Scan(string directory, string? excludedFile = null, CancellationToken cancellationToken = default)
@@ -64,6 +67,11 @@ public sealed class TranslationMemory
                 continue;
             }
 
+            var textExports = paths.Where(path => Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(path => Path.GetFileNameWithoutExtension(path), comparer)
+                .Where(group => group.Count() == 1)
+                .ToDictionary(group => group.Key, group => group.Single(), comparer);
+
             foreach (var path in paths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -77,26 +85,31 @@ public sealed class TranslationMemory
                         if (!ExcludedDirectories.Contains(Path.GetFileName(path))) pending.Push(path);
                         continue;
                     }
-                    if (!Formats.Contains(Path.GetExtension(path)) || comparer.Equals(path, excludedPath)) continue;
+                    var extension = Path.GetExtension(path);
+                    if (!Formats.Contains(extension)) continue;
+                    var isCurrent = comparer.Equals(path, excludedPath);
+                    string? textExport = null;
+                    if (extension.Equals(".po", StringComparison.OrdinalIgnoreCase))
+                        textExports.TryGetValue(Path.GetFileNameWithoutExtension(path), out textExport);
+                    if (comparer.Equals(textExport, excludedPath)) textExport = null;
+                    if (isCurrent && textExport is null) continue;
 
                     cancellationToken.ThrowIfCancellationRequested();
                     var document = TranslationDocument.Load(path);
-                    for (var language = 0; language < document.LanguageCount; language++)
+                    if (!isCurrent)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        document.SelectLanguage(language);
-                        foreach (var entry in document.Entries)
+                        for (var language = 0; language < document.LanguageCount; language++)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
-                            if (string.IsNullOrWhiteSpace(entry.Original) || string.IsNullOrWhiteSpace(entry.Translation)) continue;
-                            var key = (entry.Original, language);
-                            if (!entries.TryGetValue(key, out var candidates)) entries[key] = candidates = new();
-                            // Keep donor identities until exclusions and speaker preference are applied.
-                            if (candidates.Any(candidate => candidate.Text == entry.Translation
-                                && candidate.Speaker == entry.Speaker && comparer.Equals(candidate.SourceFile, path))) continue;
-                            candidates.Add(new TranslationSuggestion(entry.Translation, path, entry.Speaker));
+                            document.SelectLanguage(language);
+                            foreach (var entry in document.Entries)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                AddCandidate(entry, entry.Translation, path, language);
+                            }
                         }
                     }
+                    if (textExport is not null) IndexTextExport(document, textExport);
                 }
                 catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException and not OperationCanceledException)
                 {
@@ -107,6 +120,61 @@ public sealed class TranslationMemory
 
         cancellationToken.ThrowIfCancellationRequested();
         return new TranslationMemory(entries, warnings);
+
+        void AddCandidate(TranslationEntry entry, string translation, string path, int language)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Original) || string.IsNullOrWhiteSpace(translation)) return;
+            var key = (entry.Original, language);
+            if (!entries.TryGetValue(key, out var candidates)) entries[key] = candidates = new();
+            // Keep donor identities until exclusions and speaker preference are applied.
+            if (candidates.Any(candidate => candidate.Text == translation
+                && candidate.Speaker == entry.Speaker && comparer.Equals(candidate.SourceFile, path))) return;
+            candidates.Add(new TranslationSuggestion(translation, path, entry.Speaker));
+        }
+
+        void IndexTextExport(TranslationDocument po, string path)
+        {
+            try
+            {
+                if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0) return;
+                var export = TranslationDocument.Load(path);
+                if (po.Entries.Count != export.Entries.Count || !HasSequentialPoIds(po.Entries, cancellationToken))
+                {
+                    warnings.Add($"TXT ignorato '{Path.GetRelativePath(directory, path)}': conteggio o ID delle battute non allineati al PO.");
+                    return;
+                }
+
+                for (var index = 0; index < po.Entries.Count; index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var entry = po.Entries[index];
+                    var text = export.Entries[index].Original;
+                    if (!TranslationReuse.IsUntranslated(entry) ||
+                        TranslationReuse.CandidateText(text) == TranslationDocument.ToTxtLine(entry.Original)) continue;
+                    AddCandidate(entry, text, path, 0);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
+            {
+                warnings.Add($"TXT ignorato '{Path.GetRelativePath(directory, path)}': {exception.Message}");
+            }
+        }
+    }
+
+    private static bool HasSequentialPoIds(IReadOnlyList<TranslationEntry> entries, CancellationToken cancellationToken)
+    {
+        var firstId = 0;
+        for (var index = 0; index < entries.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var context = entries[index].Context.AsSpan();
+            var separator = context.IndexOf(" | ", StringComparison.Ordinal);
+            var number = separator < 0 ? context : context[..separator];
+            if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return false;
+            if (index == 0 && id == 1) firstId = 1;
+            if (id != firstId + index) return false;
+        }
+        return entries.Count > 0;
     }
 
     /// <summary>

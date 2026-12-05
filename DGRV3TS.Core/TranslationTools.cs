@@ -25,10 +25,16 @@ public static class TranslationTools
         var before = Count(original, variables);
         var after = Count(translation, variables);
         return before.Keys.Union(after.Keys, StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal)
-            .Where(t => before.GetValueOrDefault(t) != after.GetValueOrDefault(t))
+            .Where(t => before.GetValueOrDefault(t) != after.GetValueOrDefault(t)
+                && (before.ContainsKey(t) || !IsTextVariable(t)))
             .Select(t => new TranslationIssue($"Token {t}: {before.GetValueOrDefault(t)} nell'originale, {after.GetValueOrDefault(t)} nella traduzione."))
             .ToArray();
     }
+
+    // A known glossary token can express new translated prose. Tokens already in the
+    // source, controls and format placeholders still have to keep their original count.
+    private static bool IsTextVariable(string token) =>
+        token.Length > 4 && token.StartsWith("VAR_", StringComparison.Ordinal) && token.All(VariableCatalog.IsWord);
 
     private static Dictionary<string, int> Count(string text, string[] variables)
     {

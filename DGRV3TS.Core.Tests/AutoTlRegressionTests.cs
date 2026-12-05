@@ -52,5 +52,71 @@ internal static class AutoTlRegressionTests
             "AutoTL must reject a donor that changes a protected case variant.");
     }
 
+    public static void RunPairedTxt(string root)
+    {
+        var directory = Path.Combine(root, "autotl-paired-exports");
+        Directory.CreateDirectory(directory);
+        const string original = "<CLT=cltSYSTEM>Open the observatory?";
+        const string translated = "<CLT=cltSYSTEM>VAR_OBSERVATORY_MENU";
+        string[] tokens = ["VAR_OBSERVATORY_MENU", "VAR_KEY"];
+        var source = Path.Combine(directory, "chapter.po");
+        var export = Path.Combine(directory, "chapter.TXT");
+        File.WriteAllText(source, """
+            msgctxt "0000 | chapter | Guide"
+            msgid "<CLT=cltSYSTEM>Open the observatory?"
+            msgstr ""
+
+            msgctxt "0001 | chapter | Guide"
+            msgid "Reviewed source"
+            msgstr "Versione approvata"
+
+            msgctxt "0002 | chapter | Guide"
+            msgid "Unchanged\nacross two lines"
+            msgstr ""
+            """);
+        File.WriteAllLines(export, ["{", translated, "Vecchia versione", @"Unchanged\nacross two lines", "}"]);
+        File.WriteAllText(Path.Combine(directory, "wrong-count.po"), """
+            msgctxt "0000"
+            msgid "Incorrect line count"
+            msgstr ""
+            """);
+        File.WriteAllLines(Path.Combine(directory, "wrong-count.txt"), ["Prima", "Seconda"]);
+        File.WriteAllText(Path.Combine(directory, "wrong-id.po"), """
+            msgctxt "0003"
+            msgid "Incorrect ID"
+            msgstr ""
+            """);
+        File.WriteAllText(Path.Combine(directory, "wrong-id.txt"), "Identificatore errato");
+        File.WriteAllText(Path.Combine(directory, "no-id.po"), """
+            msgid "Missing explicit ID"
+            msgstr ""
+            """);
+        File.WriteAllText(Path.Combine(directory, "no-id.txt"), "Contesto mancante");
+
+        var memory = TranslationMemory.Scan(directory);
+        var target = new TranslationEntry { Original = original, Speaker = "Guide" };
+        var suggestions = TranslationReuse.FindSuggestions(memory, target, 0, tokens);
+        Check(suggestions.Count == 1 && suggestions[0].Text == translated && suggestions[0].SourceFile == export,
+            "An aligned sibling TXT can supply a translation expressed as a new glossary token.");
+        Check(TranslationReuse.PrepareTranslation(suggestions[0].Text) == translated + TranslationReuse.Marker,
+            "Reusing an exported line must keep its raw variable and attach the AutoTL marker.");
+        Check(memory.Find("Reviewed source").Single().Text == "Versione approvata",
+            "An existing PO translation must take precedence over a stale TXT export.");
+        Check(memory.Find("Unchanged\nacross two lines").Count == 0,
+            "An original fallback from a TXT export must stay unindexed, including escaped line breaks.");
+        Check(memory.Find("Incorrect line count").Count == 0 && memory.Find("Incorrect ID").Count == 0
+            && memory.Find("Missing explicit ID").Count == 0 && memory.Warnings.Count == 3,
+            "An unaligned or unnumbered pair must be ignored and reported.");
+        Check(memory.Find(original, language: 1).Count == 0, "TXT exports belong to the first translation language.");
+        var currentPo = TranslationMemory.Scan(directory, source);
+        Check(currentPo.Find(original).Single().SourceFile == export && currentPo.Find("Reviewed source").Count == 0,
+            "An open PO may supply alignment, while only its TXT may donate translations.");
+        Check(TranslationMemory.Scan(directory, export).Find(original).Count == 0,
+            "An open TXT must not donate to itself.");
+
+        Check(TranslationTools.Validate("<CLT=cltSYSTEM>Use VAR_KEY with {0}.", "VAR_OBSERVATORY_MENU", tokens).Count == 3,
+            "A new glossary token must not excuse removal of existing tags, variables or format placeholders.");
+    }
+
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
 }

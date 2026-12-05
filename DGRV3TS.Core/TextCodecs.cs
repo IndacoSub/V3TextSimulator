@@ -164,11 +164,13 @@ public sealed partial class TranslationDocument
 
     private string WriteTxt()
     {
-        var lines = Entries.Select(e => ExportText(e).Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\\n")).ToList();
+        var lines = Entries.Select(e => ToTxtLine(ExportText(e))).ToList();
         // Keep imported TXT wrappers; v25 export from structured formats uses braces.
         if (txtBraces || sourceExtension != ".txt") { lines.Insert(0, "{"); lines.Add("}"); }
         return string.Join(newline, lines) + (txtFinalNewline ? newline : "");
     }
+
+    internal static string ToTxtLine(string text) => text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\\n");
 
     private static string ExportText(TranslationEntry entry) => entry.HasTranslation || entry.Translation.Length > 0 ? entry.Translation : entry.Original;
 }
