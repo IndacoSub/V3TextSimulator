@@ -102,7 +102,7 @@ A populated PO `msgstr` can be reused even when it matches its `msgid`. An empty
 
 TXT and STX store only final text: untranslated rows retain the source; intentionally empty rows are cleared. Keep a JSON project to preserve the original/translation comparison. Exporting originals produces a copy without changing the open document.
 
-Dialogue line breaks are serialized as `\n` in PO, VO and JSON. PO also writes each dialogue field on a single physical line. TXT, STX and XLSX store game-style `\n` inside dialogue values. Unedited spreadsheet formulas are preserved.
+Dialogue line breaks are serialized as `\n` in PO, VO and JSON. Multiline PO dialogue fields use `msgid ""` or `msgstr ""` followed by quoted continuation lines. TXT, STX and XLSX store game-style `\n` inside dialogue values. Unedited spreadsheet formulas are preserved.
 
 Pasting and exporting a translation removes trailing line breaks, including game-style `\n`. Breaks inside the dialogue are preserved.
 

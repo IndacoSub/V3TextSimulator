@@ -57,8 +57,8 @@ internal static class ExportLineBreakTests
         }
 
         var poLines = File.ReadAllLines(Path.Combine(folder, "converted.po"));
-        Equal(0, poLines.Count(line => line.StartsWith('"')), "PO continuation lines");
-        Equal(true, poLines.Contains(@"msgstr ""Uno\nDue\nTre\nVAR_SAMPLE"""), "PO escaped msgstr");
+        Equal(7, poLines.Count(line => line.StartsWith('"')), "PO dialogue continuation lines");
+        Equal(true, poLines.Contains(@"""Uno\n"""), "PO escaped msgstr line");
         Equal(true, poLines.Contains("#. Invented sample"), "PO comments");
         var txtLines = File.ReadAllLines(Path.Combine(folder, "converted.txt"));
         Equal(4, txtLines.Length, "TXT rows including braces");
@@ -87,7 +87,13 @@ internal static class ExportLineBreakTests
             document.Save(path);
             var added = TranslationDocument.Load(path).Entries.Single();
             var value = extension is ".stx" or ".txt" ? added.Original : added.Translation;
-            Equal(extension is ".stx" or ".txt" or ".xlsx" ? @"Prima\nSeconda\nTerza" : clean, value, extension);
+            var expected = extension switch
+            {
+                ".stx" or ".txt" or ".xlsx" => @"Prima\nSeconda\nTerza",
+                ".po" => "Prima\nSeconda\nTerza",
+                _ => clean
+            };
+            Equal(expected, value, extension);
             Equal(edited, document.Entries[0].Translation, "editor text after writing");
             if (extension == ".po") Equal(original, added.Original, "original PO lookup key");
         }
@@ -95,6 +101,58 @@ internal static class ExportLineBreakTests
         Equal(@"Segno letterale \\n", TranslationTools.TrimTrailingLineBreaks(@"Segno letterale \\n" + "\r\n"), "literal backslash and n");
         Equal(@"Barra\\", TranslationTools.TrimTrailingLineBreaks(@"Barra\\\n"), "backslash before an escaped break");
         Equal("Testo" + TranslationReuse.Marker, TranslationReuse.PrepareTranslation("Testo\\n\r\n"), "AutoTL marker after trimming");
+    }
+
+    public static void CheckPoAndTxtBreaks(string root)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "po-txt-breaks")).FullName;
+        var input = Path.Combine(folder, "input.po");
+        File.WriteAllText(input, "msgid \"Open\\nthe window.\"\nmsgstr \"\"\n\"Apri\\n\"\n\"la finestra.\"\n");
+        const string plain = "Apri\nla finestra.";
+        const string withBackslash = "Apri\\\nla finestra.";
+        foreach (var (name, entered, expected, escaped) in new (string, string?, string, string)[]
+        {
+            ("imported", null, plain, @"Apri\n"),
+            ("entered", plain, plain, @"Apri\n"),
+            ("escaped", @"Apri\nla finestra.", plain, @"Apri\n"),
+            ("literal-backslash", withBackslash, withBackslash, @"Apri\\\n")
+        })
+        {
+            var document = TranslationDocument.Load(input);
+            if (entered is not null) document.UpdateTranslation(document.Entries.Single(), entered);
+            var po = Path.Combine(folder, name + ".po");
+            var txt = Path.Combine(folder, name + ".txt");
+            document.Save(po);
+            document.Save(txt);
+
+            var fields = File.ReadAllLines(po).TakeLast(6).ToArray();
+            Equal("msgid \"\"", fields[0], $"{name} PO original field");
+            Equal(@"""Open\n""", fields[1], $"{name} PO escaped original line");
+            Equal("\"the window.\"", fields[2], $"{name} PO original continuation");
+            Equal("msgstr \"\"", fields[3], $"{name} PO translation field");
+            Equal($"\"{escaped}\"", fields[4], $"{name} PO escaped translated line");
+            Equal("\"la finestra.\"", fields[5], $"{name} PO translation continuation");
+            Equal(escaped + "la finestra.", File.ReadAllLines(txt)[1], $"{name} TXT dialogue");
+            var reopened = TranslationDocument.Load(po).Entries.Single().Translation;
+            Equal(expected, reopened, $"{name} reloaded PO");
+            Equal(expected, PreviewTextRules.Prepare(reopened, "DR", "").Text, $"{name} preview text");
+        }
+
+        var notation = TranslationDocument.Load(input);
+        const string literalNotation = @"Annotazione \\n";
+        notation.UpdateTranslation(notation.Entries.Single(), literalNotation);
+        var notationPo = Path.Combine(folder, "literal-notation.po");
+        notation.Save(notationPo);
+        Equal(literalNotation, TranslationDocument.Load(notationPo).Entries.Single().Translation, "literal slash-n notation");
+
+        var singleLine = TranslationDocument.Create();
+        singleLine.AddEntry("Map room");
+        singleLine.UpdateTranslation(singleLine.Entries.Single(), "Sala delle mappe" + TranslationReuse.Marker);
+        var singleLinePo = Path.Combine(folder, "single-line.po");
+        singleLine.Save(singleLinePo);
+        var singleLineFields = File.ReadAllLines(singleLinePo).TakeLast(2).ToArray();
+        Equal("msgid \"Map room\"", singleLineFields[0], "single-line PO original");
+        Equal("msgstr \"Sala delle mappe<SIGNAL_AutoTL>\"", singleLineFields[1], "single-line PO translation");
     }
 
     private static void CheckReuseAcrossFormats(string folder)

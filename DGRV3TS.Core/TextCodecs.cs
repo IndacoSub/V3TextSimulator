@@ -104,9 +104,18 @@ public sealed partial class TranslationDocument
         .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\b", "\\b")
         .Replace("\f", "\\f").Replace("\v", "\\v").Replace("\a", "\\a") + "\"";
 
-    private static string QuoteDialogue(string text) => Quote(GameTextEscapes.NormalizeLineBreaks(text));
-
     private static string QuoteTranslation(string text) => Quote(TranslationTools.PrepareTranslationForExport(text));
+
+    private string RenderPoField(string key, string body)
+    {
+        if (!body.Contains('\n')) return key + " " + Quote(body);
+
+        var parts = body.Split('\n');
+        var lineCount = parts[^1].Length == 0 ? parts.Length - 1 : parts.Length;
+        return key + " \"\"" + newline + string.Join(newline,
+            parts.Take(lineCount)
+                .Select((part, index) => Quote(index == parts.Length - 1 ? part : part + "\n")));
+    }
 
     private static PoMetadata MetadataOf(TranslationEntry entry) => new(entry.Id, entry.Origin, entry.Speaker, entry.Expression, entry.Voice);
 
@@ -130,13 +139,15 @@ public sealed partial class TranslationDocument
         if (blocks.Count == 0) blocks.Add("msgid \"\"" + newline + "msgstr \"Content-Type: text/plain; charset=UTF-8\\n\"");
         foreach (var entry in Entries)
         {
+            var original = RenderPoField("msgid", GameTextEscapes.NormalizeLineBreaks(entry.Original));
+            var translation = RenderPoField("msgstr", GameTextEscapes.DecodeLineBreaks(TranslationTools.PrepareTranslationForExport(entry.Translation)));
             if (poRecords.TryGetValue(entry, out var raw))
             {
                 var lines = raw.Lines.ToList();
                 var replacements = new List<(int Start, int End, string Text)>
                 {
-                    (raw.Start, raw.End, "msgstr " + QuoteTranslation(entry.Translation)),
-                    (raw.OriginalStart, raw.OriginalEnd, "msgid " + QuoteDialogue(entry.Original))
+                    (raw.Start, raw.End, translation),
+                    (raw.OriginalStart, raw.OriginalEnd, original)
                 };
                 var metadataChanged = MetadataOf(entry) != raw.Metadata;
                 if (metadataChanged || entry.Context != raw.Context || raw.ContextEnd - raw.ContextStart > 1)
@@ -154,7 +165,7 @@ public sealed partial class TranslationDocument
                 }
                 blocks.Add(string.Join(newline, lines));
             }
-            else blocks.Add("msgctxt " + Quote(EntryContext(entry)) + newline + "msgid " + QuoteDialogue(entry.Original) + newline + "msgstr " + QuoteTranslation(entry.Translation));
+            else blocks.Add("msgctxt " + Quote(EntryContext(entry)) + newline + original + newline + translation);
         }
         return string.Join(newline + newline, blocks) + newline;
     }

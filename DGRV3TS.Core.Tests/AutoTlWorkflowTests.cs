@@ -58,7 +58,7 @@ internal static class AutoTlWorkflowTests
     {
         var folder = CreateFolder(root, "saved-donor-translation");
         const string original = "<CLT=cltSYSTEM>Open the observatory map?";
-        const string translation = @"<CLT=cltSYSTEM>Testo\nVAR_FOLDOUT_MAP";
+        const string translation = "<CLT=cltSYSTEM>Testo\nVAR_FOLDOUT_MAP";
         var catalogPath = Path.Combine(folder, "vars_bak.txt");
         File.WriteAllText(catalogPath, "VAR_FOLDOUT_MAP, Mappa pieghevole");
         var catalog = VariableCatalog.Load(catalogPath);

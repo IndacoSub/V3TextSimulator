@@ -50,9 +50,10 @@ try
     Test("Recursive variables, nested MAKE calls, alternate values and expansion safety", () => VariableExpansionTests.Run(folder));
     Test("Escaped line breaks preserve and separate variable and MAKE tokens", () => VariableExpansionTests.RunEscapedLineBreaks(folder));
     Test("Dialogue exports preserve row counts and escape line breaks in every format", () => ExportLineBreakTests.Run(folder));
+    Test("PO and TXT preserve normal line breaks and intentional backslashes", () => ExportLineBreakTests.CheckPoAndTxtBreaks(folder));
     Test("Exports trim final physical and escaped line breaks and preserve internal breaks", () => ExportLineBreakTests.CheckTrailingBreaks(folder));
     Test("Unchanged canonical PO, TXT, VO, JSON and STX saves are byte-identical", () => SaveRoundTripTests.CheckCanonicalFiles(folder));
-    Test("Wrapped PO saves to the expected single-line fields and is stable on the next save", () => SaveRoundTripTests.CheckWrappedPo(folder));
+    Test("Wrapped PO saves to the expected translation continuation lines and is stable on the next save", () => SaveRoundTripTests.CheckWrappedPo(folder));
     Test("Unchanged XLSX saves retain every package part payload", () => SaveRoundTripTests.CheckWorkbookParts(folder));
     Test("PO to TXT export matches a reference in a separate directory", () => SaveRoundTripTests.CheckIndependentPoExport(folder));
     Test("v25 PO context: arbitrary line IDs, origin, speaker, expression and voice at EOF", () =>

@@ -40,6 +40,7 @@ internal static class Program
                     await CheckNavigation(editor);
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: false);
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: true);
+                    await CheckPoLineBreaksOnSave(folder.FullName);
                     exitCode = 0;
                 }
                 catch (Exception error)
@@ -368,6 +369,47 @@ internal static class Program
             throw new InvalidOperationException("Automatic reuse modified the donor PO.");
         Console.WriteLine(allAutomatic ? "PASS completed AutoTL invites the user to review before saving"
             : "PASS opening a PO reuses a glossary token and preserves reviewed translations on save");
+    }
+
+    private static async Task CheckPoLineBreaksOnSave(string fixture)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(fixture, "po-line-breaks")).FullName;
+        var path = Path.Combine(folder, "working.po");
+        File.WriteAllText(path, "msgid \"Open the window.\"\nmsgstr \"\"\n\"Apri\\n\"\n\"la finestra.\"\n");
+        using var editor = new Operations(path);
+        editor.Show();
+        var translation = Find<RichTextBox>(editor, "_translation");
+        var save = Find<Button>(editor, "_saveButton");
+        await WaitFor(() => translation.Text.Replace("\r\n", "\n") == "Apri\nla finestra.", "Import of multiline PO translation");
+        save.PerformClick();
+        CheckFiles(@"Apri\n", "imported");
+
+        foreach (var (firstLine, escaped) in new[] { ("Apri", @"Apri\n"), ("Apri\\", @"Apri\\\n") })
+        {
+            translation.Focus();
+            translation.SelectAll();
+            translation.SelectedText = firstLine;
+            const uint characterMessage = 0x0102;
+            if (!PostMessageW(translation.Handle, characterMessage, '\r', 1))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            await WaitFor(() => translation.Text.Replace("\r\n", "\n") == firstLine + "\n", "Enter in the translation editor");
+            translation.SelectedText = "la finestra.";
+            Equal(firstLine + "\nla finestra.", TranslationTools.PreviewText(translation.Text), "Preview input after Enter");
+            save.PerformClick();
+            CheckFiles(escaped, "typed");
+        }
+        Console.WriteLine("PASS imported and typed line breaks save to PO and TXT with the expected slash count");
+
+        void CheckFiles(string escaped, string description)
+        {
+            var lines = File.ReadAllLines(path).TakeLast(3).ToArray();
+            Equal("msgstr \"\"", lines[0], $"{description} PO field");
+            Equal($"\"{escaped}\"", lines[1], $"{description} escaped PO line");
+            Equal("\"la finestra.\"", lines[2], $"{description} PO continuation");
+            var txt = Path.Combine(folder, description + ".txt");
+            TranslationDocument.Load(path).Save(txt);
+            Equal(escaped + "la finestra.", File.ReadAllLines(txt)[1], $"{description} TXT dialogue");
+        }
     }
 
     private static async Task ClickWithMouse(Button button, int count)

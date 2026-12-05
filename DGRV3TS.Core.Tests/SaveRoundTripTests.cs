@@ -50,8 +50,12 @@ internal static class SaveRoundTripTests
             #. Sample note
             #: sample:12
             msgctxt "0012 | station | Timekeeper"
-            msgid "First platform\nSecond platform"
-            msgstr "Primo binario\nSecondo binario"
+            msgid ""
+            "First platform\n"
+            "Second platform"
+            msgstr ""
+            "Primo binario\n"
+            "Secondo binario"
             """.ReplaceLineEndings("\n") + "\n";
         var saved = File.ReadAllBytes(path);
         ExpectBytes(Encoding.UTF8.GetBytes(canonical), saved, "wrapped PO normalized output");
