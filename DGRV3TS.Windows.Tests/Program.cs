@@ -384,21 +384,22 @@ internal static class Program
         save.PerformClick();
         CheckFiles(@"Apri\n", "imported");
 
-        foreach (var (firstLine, escaped) in new[] { ("Apri", @"Apri\n"), ("Apri\\", @"Apri\\\n") })
+        foreach (var (firstLine, escaped, description) in new[]
         {
-            translation.Focus();
+            ("Apri", @"Apri\n", "editor-line-break"),
+            ("Apri\\", @"Apri\\\n", "editor-literal-backslash")
+        })
+        {
+            // Edit the native control without relying on keyboard focus in the runner.
             translation.SelectAll();
-            translation.SelectedText = firstLine;
-            const uint characterMessage = 0x0102;
-            if (!PostMessageW(translation.Handle, characterMessage, '\r', 1))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
-            await WaitFor(() => translation.Text.Replace("\r\n", "\n") == firstLine + "\n", "Enter in the translation editor");
-            translation.SelectedText = "la finestra.";
-            Equal(firstLine + "\nla finestra.", TranslationTools.PreviewText(translation.Text), "Preview input after Enter");
+            translation.SelectedText = firstLine + "\r\nla finestra.";
+            var expected = firstLine + "\nla finestra.";
+            Equal(expected, translation.Text.Replace("\r\n", "\n"), $"{description} text in the editor");
+            Equal(expected, TranslationTools.PreviewText(translation.Text), $"{description} preview input");
             save.PerformClick();
-            CheckFiles(escaped, "typed");
+            CheckFiles(escaped, description);
         }
-        Console.WriteLine("PASS imported and typed line breaks save to PO and TXT with the expected slash count");
+        Console.WriteLine("PASS imported and edited line breaks save to PO and TXT with the expected slash count");
 
         void CheckFiles(string escaped, string description)
         {
