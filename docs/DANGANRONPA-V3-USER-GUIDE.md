@@ -422,7 +422,7 @@ Candidates match the exact original and translation-language index. Eligible sam
 
 Use **Suggestions** to inspect candidates and source files for the current dialogue. Manually selecting an incompatible suggestion requires reviewing its placeholder warning. **Fill untranslated from memory** fills only unique candidates and leaves conflicts for manual review.
 
-Use **AutoTL file…** to fill unique translations in several selected PO files. The batch saves changes to closed files with a backup and reports conflicts. For the PO already open in the editor, review and save the proposed translations as usual.
+Use **AutoTL file…** to fill translations in several selected PO files. Choose a translation when AutoTL finds several valid versions. **Usa traduzione** applies the choice to the current dialogue. **Usa per tutte le occorrenze** applies it to compatible occurrences of the same original that still need translation in the current AutoTL run. The batch saves changed closed files with backups after the choices are made. For the PO already open in the editor, review and save the proposed translations as usual.
 
 When a PO has an empty translation with no match on opening, the editor can prefill `<CLT=cltMIND>` or `<CLT=cltSYSTEM>` from the start of the original. The tag is a draft and the dialogue remains untranslated. AutoTL skips standalone tags.
 

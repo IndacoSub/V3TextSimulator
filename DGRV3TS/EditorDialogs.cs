@@ -55,21 +55,38 @@ internal sealed class SuggestionDialog : Form
     private readonly RichTextBox _text = Ui.Editor(true);
     private readonly IReadOnlyList<TranslationSuggestion> _suggestions;
     public string? SelectedText => _list.SelectedIndex < 0 ? null : _suggestions[_list.SelectedIndex].Text;
-    public SuggestionDialog(IReadOnlyList<TranslationSuggestion> suggestions, bool requireSelection = false)
+    public bool ApplyToAll { get; private set; }
+    public SuggestionDialog(IReadOnlyList<TranslationSuggestion> suggestions, bool requireSelection = false, string? original = null)
     {
         _suggestions = suggestions; Text = "Scegli una traduzione esistente"; Size = new Size(760, 480); StartPosition = FormStartPosition.CenterParent;
-        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(16) };
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = original is null ? 3 : 4, Padding = new Padding(16) };
+        var row = 0;
+        if (original is not null)
+        {
+            var source = Ui.Editor(true);
+            source.Text = original;
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 84));
+            panel.Controls.Add(source, 0, row++);
+        }
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 45)); panel.RowStyles.Add(new RowStyle(SizeType.Percent, 55)); panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         foreach (var s in suggestions) _list.Items.Add($"{Path.GetFileName(s.SourceFile)} · {s.Speaker} · {s.Text.Replace('\n', ' ')}");
         _list.SelectedIndexChanged += (_, _) => _text.Text = SelectedText ?? "";
         _list.DoubleClick += (_, _) => { if (SelectedText is not null) DialogResult = DialogResult.OK; };
-        panel.Controls.Add(_list, 0, 0); panel.Controls.Add(_text, 0, 1);
+        panel.Controls.Add(_list, 0, row++); panel.Controls.Add(_text, 0, row++);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
         var ok = Ui.Button("Usa traduzione", () => { if (SelectedText is not null) DialogResult = DialogResult.OK; });
-        buttons.Controls.Add(ok); panel.Controls.Add(buttons, 0, 2);
+        buttons.Controls.Add(ok); panel.Controls.Add(buttons, 0, row);
         AcceptButton = ok; Controls.Add(panel);
         if (requireSelection)
         {
+            var all = Ui.Button("Usa per tutte le occorrenze", () =>
+            {
+                if (SelectedText is null) return;
+                ApplyToAll = true;
+                DialogResult = DialogResult.OK;
+            });
+            all.Name = "_useForAll";
+            buttons.Controls.Add(all);
             ControlBox = false;
             FormClosing += (_, e) =>
             {

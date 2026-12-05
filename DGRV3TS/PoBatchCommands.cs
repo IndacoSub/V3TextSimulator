@@ -34,11 +34,40 @@ internal sealed partial class Operations
         var isV3 = _game.SelectedIndex == 0;
         var assetRoot = _assetRoot;
         var comparer = StringComparer.OrdinalIgnoreCase;
+        var choices = new AutoTlChoices(this);
+        var plans = new Dictionary<string, AutoTlPlan>(comparer);
         var inputsByFolder = new Dictionary<string, (TranslationMemory Memory, IReadOnlyList<string> Tokens)>(comparer);
-        int updated = 0, conflicts = 0, saved = 0, readWarnings = 0;
+        int updated = 0, saved = 0, readWarnings = 0;
         var pendingInEditor = false;
 
         await RunPoBatchAsync("AutoTL su più PO", files, async (path, token) =>
+        {
+            var plan = plans[path];
+            plans.Remove(path);
+            if (ReferenceEquals(plan.Document, opened))
+            {
+                var (applied, _) = choices.Apply(plan, cancellationToken: token);
+                updated += applied;
+                pendingInEditor = opened.IsDirty;
+                if (applied > 0)
+                {
+                    _vertical?.SetDocument(opened, Current);
+                    SelectIndex(_index);
+                }
+                return null;
+            }
+
+            var result = await Task.Run(() => SaveTranslatedPo(plan, choices, path, mirror, token), token);
+            updated += result.Applied;
+            if (result.Applied > 0) saved++;
+            return result.ExportWarning;
+        }, () =>
+        {
+            var details = $"Battute completate {updated}. PO salvati {saved}.";
+            if (readWarnings > 0) details += $" Avvisi di lettura {readWarnings}.";
+            if (pendingInEditor) details += "\nIl PO aperto è aggiornato nell'editor. Rileggilo e salva.";
+            return details;
+        }, prepare: async (path, token) =>
         {
             var folder = Path.GetDirectoryName(path)!;
             if (!inputsByFolder.TryGetValue(folder, out var inputs))
@@ -58,57 +87,53 @@ internal sealed partial class Operations
                 readWarnings += inputs.Memory.Warnings.Count;
             }
 
-            var notes = new List<string>(2);
-            (int Applied, int Conflicts) changes;
-            if (comparer.Equals(path, opened.FilePath))
+            var isOpen = comparer.Equals(path, opened.FilePath);
+            var document = isOpen ? opened : await Task.Run(() => TranslationDocument.Load(path), token);
+            var plan = new AutoTlPlan(document, inputs.Tokens);
+            var candidates = isOpen ? FindPoCandidates(plan, inputs.Memory, token)
+                : await Task.Run(() => FindPoCandidates(plan, inputs.Memory, token), token);
+            foreach (var (entry, suggestions) in candidates)
             {
-                changes = TranslationReuse.ApplyUnambiguous(opened, inputs.Memory, inputs.Tokens, token);
-                pendingInEditor = opened.IsDirty;
-                if (changes.Applied > 0)
-                {
-                    _vertical?.SetDocument(opened, Current);
-                    SelectIndex(_index);
-                }
+                token.ThrowIfCancellationRequested();
+                if (TranslationReuse.IsUntranslated(entry) && !choices.Choose(plan, entry, suggestions)) _fileOperation?.Cancel();
             }
-            else
-            {
-                var result = await Task.Run(() => TranslatePoFile(path, inputs.Memory, inputs.Tokens, mirror, token), token);
-                changes = result.Changes;
-                if (changes.Applied > 0) saved++;
-                if (result.ExportWarning is { } warning) notes.Add(warning);
-            }
-
-            updated += changes.Applied;
-            conflicts += changes.Conflicts;
-            if (changes.Conflicts > 0) notes.Add($"Conflitti da rivedere {changes.Conflicts}.");
-            return string.Join(" ", notes);
-        }, () =>
-        {
-            var details = $"Battute completate {updated}. PO salvati {saved}. Conflitti da rivedere {conflicts}.";
-            if (readWarnings > 0) details += $" Avvisi di lettura {readWarnings}.";
-            if (pendingInEditor) details += "\nIl PO aperto è aggiornato nell'editor. Rileggilo e salva.";
-            return details;
+            token.ThrowIfCancellationRequested();
+            plans.Add(path, plan);
         });
 
         if (saved > 0) _memory = null;
     }
 
-    private static ((int Applied, int Conflicts) Changes, string? ExportWarning) TranslatePoFile(string path,
-        TranslationMemory memory, IReadOnlyList<string> tokens, bool mirror, CancellationToken cancellationToken)
+    private static List<(TranslationEntry Entry, IReadOnlyList<TranslationSuggestion> Suggestions)> FindPoCandidates(
+        AutoTlPlan plan, TranslationMemory memory, CancellationToken cancellationToken)
     {
-        var document = TranslationDocument.Load(path);
-        var changes = TranslationReuse.ApplyUnambiguous(document, memory, tokens, cancellationToken);
-        if (changes.Applied == 0) return (changes, null);
+        var candidates = new List<(TranslationEntry, IReadOnlyList<TranslationSuggestion>)>();
+        foreach (var entry in plan.Document.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!TranslationReuse.IsUntranslated(entry)) continue;
+            var suggestions = TranslationReuse.FindSuggestions(memory, entry, plan.Language, plan.Tokens,
+                excludedFile: plan.Document.FilePath);
+            candidates.Add((entry, suggestions));
+        }
+        return candidates;
+    }
+
+    private static (int Applied, string? ExportWarning) SaveTranslatedPo(AutoTlPlan plan,
+        AutoTlChoices choices, string path, bool mirror, CancellationToken cancellationToken)
+    {
+        var (applied, _) = choices.Apply(plan, cancellationToken: cancellationToken);
+        if (applied == 0) return (0, null);
 
         cancellationToken.ThrowIfCancellationRequested();
-        document.Save(path);
+        plan.Document.Save(path);
         if (mirror)
         {
             try { ExportSavedPo(path, PoTxtPaths.MirroredDestination(path)); }
             catch (Exception error) when (IsBatchFileError(error))
-            { return (changes, $"PO salvato. Esportazione TXT da riprovare. {error.Message}"); }
+            { return (applied, $"PO salvato. Esportazione TXT da riprovare. {error.Message}"); }
         }
-        return (changes, null);
+        return (applied, null);
     }
 
     private async void ConvertPoFiles()
@@ -160,37 +185,27 @@ internal sealed partial class Operations
     }
 
     private async Task RunPoBatchAsync(string title, string[] paths, Func<string, CancellationToken, Task<string?>> process,
-        Func<string>? details = null)
+        Func<string>? details = null, Func<string, CancellationToken, Task>? prepare = null)
     {
         if (_busy || paths.Length == 0) return;
         using var cancellation = StartFileOperation();
         var notes = new List<string>();
-        int processed = 0, failed = 0;
+        var failed = 0;
         try
         {
-            foreach (var path in paths)
+            IReadOnlyList<string> ready = paths;
+            if (prepare is not null)
             {
-                if (cancellation.IsCancellationRequested) break;
-                var name = Path.GetFileName(path);
-                _status.Text = $"{title} · {processed + failed + 1}/{paths.Length} · {name}";
-                try
+                ready = await RunPhase(paths, "Ricerca traduzioni", async (path, token) =>
                 {
-                    if (!Path.GetExtension(path).Equals(".po", StringComparison.OrdinalIgnoreCase))
-                        throw new NotSupportedException("Sono supportati i file PO.");
-                    var note = await process(path, cancellation.Token);
-                    if (!string.IsNullOrEmpty(note)) notes.Add($"{name} · {note}");
-                    processed++;
-                }
-                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { break; }
-                catch (Exception error) when (IsBatchFileError(error))
-                {
-                    failed++;
-                    notes.Add($"{name} · {error.Message}");
-                }
+                    await prepare(path, token);
+                    return null;
+                });
             }
+            var processed = await RunPhase(ready, title, process);
 
             if (IsDisposed || _closeAfterOperation) return;
-            var summary = $"File elaborati {processed} su {paths.Length}.";
+            var summary = $"File elaborati {processed.Count} su {paths.Length}.";
             if (failed > 0) summary += $" Errori in {failed} file.";
             if (cancellation.IsCancellationRequested) summary = $"Operazione interrotta. {summary}";
             _status.Text = $"{title} · {summary}";
@@ -201,6 +216,32 @@ internal sealed partial class Operations
                 failed == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
         finally { FinishFileOperation(); }
+
+        async Task<List<string>> RunPhase(IReadOnlyList<string> files, string stage, Func<string, CancellationToken, Task<string?>> work)
+        {
+            var completed = new List<string>();
+            for (var index = 0; index < files.Count && !cancellation.IsCancellationRequested; index++)
+            {
+                var path = files[index];
+                var name = Path.GetFileName(path);
+                _status.Text = $"{stage} · {index + 1}/{files.Count} · {name}";
+                try
+                {
+                    if (!Path.GetExtension(path).Equals(".po", StringComparison.OrdinalIgnoreCase))
+                        throw new NotSupportedException("Sono supportati i file PO.");
+                    var note = await work(path, cancellation.Token);
+                    if (!string.IsNullOrEmpty(note)) notes.Add($"{name} · {note}");
+                    completed.Add(path);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { break; }
+                catch (Exception error) when (IsBatchFileError(error))
+                {
+                    failed++;
+                    notes.Add($"{name} · {error.Message}");
+                }
+            }
+            return completed;
+        }
     }
 
     private static bool IsBatchFileError(Exception error) =>

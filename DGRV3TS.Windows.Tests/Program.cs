@@ -318,6 +318,10 @@ internal static class Program
                 msgctxt "0002 | station | Archivist"
                 msgid "<CLT=cltSYSTEM>*beep*"
                 msgstr ""
+
+                msgctxt "0003 | station | Archivist"
+                msgid "<CLT=cltSYSTEM>Where is the clock tower?"
+                msgstr ""
                 """);
             File.AppendAllText(donor, "\n\n" + """
                 msgctxt "0012 | plaza | Archivist"
@@ -344,7 +348,7 @@ internal static class Program
             if (!dialog.Visible || dialog.DialogResult != DialogResult.None)
                 throw new InvalidOperationException("The AutoTL conflict dialog accepted a close without a translation choice.");
             var hasCancel = dialog.ControlBox || dialog.CancelButton is not null;
-            dialog.AcceptButton!.PerformClick();
+            Find<Button>(dialog, "_useForAll").PerformClick();
             Equal(false, hasCancel, "Required conflict dialog has no cancel control");
         }
         var translation = Find<RichTextBox>(editor, "_translation");
@@ -366,7 +370,10 @@ internal static class Program
         Equal(reused, saved[0].Translation, "Reused token in the saved PO");
         Equal(secondTranslation, saved[1].Translation, "Second translation in the saved PO");
         if (allAutomatic)
+        {
             Equal("<CLT=cltSYSTEM>*beep*" + TranslationReuse.Marker, saved[2].Translation, "Explicit identical PO translation");
+            Equal(reused, saved[3].Translation, "The same choice resolves later occurrences on opening");
+        }
         if (!File.ReadAllBytes(donor).SequenceEqual(donorBefore))
             throw new InvalidOperationException("Automatic reuse modified the donor PO.");
         Console.WriteLine(allAutomatic ? "PASS completed AutoTL invites the user to review before saving"
@@ -483,19 +490,47 @@ internal static class Program
             msgid "Where is the map?"
             msgstr ""
 
+            msgctxt "0001 | workshop"
+            msgid "The door is open."
+            msgstr ""
+
+            msgctxt "0002 | workshop"
             msgid "The door is open."
             msgstr ""
 
             msgid "Keep the lantern."
             msgstr "Tieni la lanterna."
+
+            msgctxt "0004 | workshop"
+            msgid "Which switch?"
+            msgstr ""
+
+            msgctxt "0005 | workshop"
+            msgid "Which switch?"
+            msgstr ""
+
+            msgctxt "0006 | workshop | Archivist"
+            msgid "The door is open."
+            msgstr "L'uscio è aperto."
             """);
-        File.WriteAllText(third, "msgid \"Where is the map?\"\nmsgstr \"\"\n");
+        File.WriteAllText(third, """
+            msgid "Where is the map?"
+            msgstr ""
+
+            msgctxt "0001 | workshop | Guide"
+            msgid "The door is open."
+            msgstr ""
+            """);
         File.WriteAllText(donor, """
             msgid "Where is the map?"
             msgstr "Dov'è la mappa?"
 
+            msgctxt "0001 | workshop | Guide"
             msgid "The door is open."
             msgstr "La porta è aperta."
+
+            msgid "Which switch?"
+            msgstr "Quale interruttore?"
 
             msgid "<CLT=cltSYSTEM>"
             msgstr "<CLT=cltSYSTEM>Solo un esempio."
@@ -528,21 +563,32 @@ internal static class Program
             msgid "<CLT=cltMIND>Inspect the lantern."
             msgstr "<CLT=cltMIND>Esamina la lanterna."
 
+            msgctxt "0001 | workshop | Archivist"
             msgid "The door is open."
             msgstr "Il portone è aperto."
+
+            msgid "Which switch?"
+            msgstr "Quale leva?"
             """);
         Equal(true, Find<Button>(editor, "_translatePoFilesButton").Enabled, "Batch AutoTL button");
         var report = CloseMessageBox(editor, "AutoTL su più PO");
-        await editor.TranslatePoFilesAsync([opened, second, third]);
-        await report;
+        var resolve = ResolveBatchConflicts();
+        await Task.WhenAll(editor.TranslatePoFilesAsync([opened, third, second]), resolve, report);
         const string expected = "Dov'è la mappa?" + TranslationReuse.Marker;
+        const string repeated = "Il portone è aperto." + TranslationReuse.Marker;
         written = TranslationDocument.Load(second).Entries;
         Equal(expected, written[0].Translation, "Batch AutoTL applied a unique compatible candidate");
-        Equal("", written[1].Translation, "Batch AutoTL left competing translations for review");
-        Equal("Tieni la lanterna.", written[2].Translation, "Batch AutoTL retained reviewed work");
-        Equal(expected, TranslationDocument.Load(third).Entries.Single().Translation, "Batch AutoTL processed the second closed PO");
+        Equal(repeated, written[1].Translation, "Batch AutoTL used the explicit choice");
+        Equal(repeated, written[2].Translation, "The shared choice resolved the next conflict without another dialog");
+        Equal("Tieni la lanterna.", written[3].Translation, "Batch AutoTL retained reviewed work");
+        Equal("Quale leva?" + TranslationReuse.Marker, written[4].Translation, "A choice for one occurrence was used");
+        Equal("Quale interruttore?" + TranslationReuse.Marker, written[5].Translation, "A single-occurrence choice did not override the next choice");
+        Equal("L'uscio è aperto.", written[6].Translation, "The shared choice retained a reviewed occurrence of the same original");
+        var thirdRows = TranslationDocument.Load(third).Entries;
+        Equal(expected, thirdRows[0].Translation, "Batch AutoTL processed the second closed PO");
+        Equal(repeated, thirdRows[1].Translation, "The later shared choice also updated an earlier eligible occurrence");
         Equal(true, secondBefore.SequenceEqual(File.ReadAllBytes(second + ".bak")), "Batch PO backup");
-        Equal(expected, TranslationDocument.Load(Path.Combine(txtRoot, "chapter2", "third.txt")).Entries.Single().Original,
+        Equal(repeated, TranslationDocument.Load(Path.Combine(txtRoot, "chapter2", "third.txt")).Entries[1].Original,
             "The same batch mirrored the saved PO");
         Equal("<CLT=cltMIND>Esamina la lanterna." + TranslationReuse.Marker, edit.Text, "Batch refreshed the open draft");
         Equal(true, savedOpenBytes.SequenceEqual(File.ReadAllBytes(opened)), "The already open PO stayed in the editor until Save");
@@ -562,6 +608,38 @@ internal static class Program
         Equal(true, File.ReadAllBytes(liveTxt).SequenceEqual(File.ReadAllBytes(Path.Combine(output, "working.txt"))), "Conversion continues after a bad PO and matches the mirrored TXT byte for byte");
         Equal(true, firstBefore.SequenceEqual(File.ReadAllBytes(opened)), "Batch conversion leaves the PO untouched");
         Console.WriteLine("PASS opening prefixes, bulk AutoTL, mirrored saves and bulk PO-to-TXT conversion");
+
+        async Task ResolveBatchConflicts()
+        {
+            await ChooseConflict("The door is open.", "Il portone è aperto.", forAll: true);
+            await ChooseConflict("Which switch?", "Quale leva?", forAll: false);
+            await ChooseConflict("Which switch?", "Quale interruttore?", forAll: false);
+        }
+
+        async Task ChooseConflict(string original, string candidate, bool forAll)
+        {
+            SuggestionDialog? dialog = null;
+            await WaitFor(() => (dialog = Application.OpenForms.OfType<SuggestionDialog>()
+                .FirstOrDefault(form => form.Owner == editor && form.Visible && form.DialogResult == DialogResult.None)) is not null,
+                "A decision for the batch conflict " + original);
+            var popup = dialog!;
+            var panel = popup.Controls.OfType<TableLayoutPanel>().Single();
+            var list = panel.Controls.OfType<ListBox>().Single();
+            try
+            {
+                Equal(true, popup.Text.Contains("second.po", StringComparison.Ordinal), "The conflict identifies the target file");
+                Equal(true, panel.Controls.OfType<RichTextBox>().Any(box => box.Text == original), "The conflict shows the original");
+                popup.Close();
+                Equal(true, popup.Visible, "Batch conflict requires a choice");
+                list.SelectedIndex = Enumerable.Range(0, list.Items.Count)
+                    .Single(index => list.Items[index]!.ToString()!.EndsWith(candidate, StringComparison.Ordinal));
+            }
+            finally
+            {
+                var button = forAll ? Find<Button>(popup, "_useForAll") : popup.AcceptButton!;
+                button.PerformClick();
+            }
+        }
     }
 
     private static async Task CloseMessageBox(Operations editor, string title, string? expected = null)

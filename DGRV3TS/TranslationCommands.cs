@@ -70,7 +70,8 @@ internal sealed partial class Operations
         using var cancellation = StartFileOperation();
         var language = openedDocument.SelectedLanguage;
         var isPo = string.Equals(Path.GetExtension(openedDocument.FilePath), ".po", StringComparison.OrdinalIgnoreCase);
-        int changed = 0, prefilled = 0;
+        var choices = new AutoTlChoices(this);
+        AutoTlPlan? plan = null;
         try
         {
             var memory = _memory;
@@ -82,42 +83,32 @@ internal sealed partial class Operations
                 memory = await Task.Run(() => TranslationMemory.Scan(directory, path, cancellation.Token), cancellation.Token);
             }
             cancellation.Token.ThrowIfCancellationRequested();
-            if (IsDisposed || !ReferenceEquals(openedDocument, _document)) return;
+            if (IsDisposed || !ReferenceEquals(openedDocument, _document) || openedDocument.SelectedLanguage != language) return;
             _memory = memory;
+            plan = new AutoTlPlan(openedDocument, _catalog.ValidationTokens);
             foreach (var entry in openedDocument.Entries)
             {
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!_reuseOnOpen || openedDocument.SelectedLanguage != language) break;
                 if (!TranslationReuse.IsUntranslated(entry)) continue;
                 var suggestions = TranslationReuse.FindSuggestions(memory, entry, language,
-                    _catalog.ValidationTokens, excludedFile: openedDocument.FilePath);
-                if (suggestions.Count == 0)
-                {
-                    if (isPo && TranslationReuse.PrefillPoControl(openedDocument, entry)) prefilled++;
-                    continue;
-                }
-                string? selected;
-                if (suggestions.Count == 1) selected = suggestions[0].Text;
-                else
-                {
-                    using var dialog = new SuggestionDialog(suggestions, requireSelection: true)
-                    { Text = $"Traduzioni in conflitto · battuta {entry.Id} · {entry.Speaker}" };
-                    if (dialog.ShowDialog(this) != DialogResult.OK) break;
-                    selected = dialog.SelectedText;
-                }
-                cancellation.Token.ThrowIfCancellationRequested();
-                // A scan never reserves a row: edits made while it ran always take precedence.
-                if (selected is null || !TranslationReuse.IsUntranslated(entry)
-                    || openedDocument.SelectedLanguage != language) continue;
-                openedDocument.UpdateTranslation(entry, TranslationReuse.PrepareTranslation(selected));
-                changed++;
+                    plan.Tokens, excludedFile: openedDocument.FilePath);
+                if (!choices.Choose(plan, entry, suggestions)) break;
             }
+            cancellation.Token.ThrowIfCancellationRequested();
+            var (changed, prefilled) = choices.Apply(plan, prefillPo: isPo);
             var summary = $"Memoria automatica: {changed} battute riutilizzate; {memory.Warnings.Count} avvisi di lettura.";
             if (prefilled > 0) summary += $" Tag iniziali inseriti in {prefilled} battute da tradurre.";
             ReportAutoTlStatus(openedDocument, changed, summary);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        { if (!IsDisposed) _status.Text = $"Ricerca automatica annullata. {changed} modifiche già applicate restano in memoria."; }
+        {
+            if (!IsDisposed && ReferenceEquals(openedDocument, _document))
+            {
+                var changed = plan is null ? 0 : choices.Apply(plan, prefillPo: isPo).Applied;
+                _status.Text = $"Ricerca automatica annullata. {changed} modifiche conservate nell'editor.";
+            }
+        }
         catch (Exception error) when (error is not OutOfMemoryException and not StackOverflowException)
         { if (!IsDisposed) MessageBox.Show(this, error.Message, "Memoria automatica non disponibile"); }
         finally

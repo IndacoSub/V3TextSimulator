@@ -86,7 +86,7 @@ A populated PO `msgstr` can be reused even when it matches its `msgid`. An empty
 
 **Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
 
-**AutoTL file…** fills unambiguous translations in selected PO files using the memory from each file's folder. It saves changed closed files with backups and reports conflicts for review. Changes to the PO already open in the editor are ready for review and Save.
+**AutoTL file…** searches selected PO files using the memory from each file's folder and asks you to resolve competing translations. **Usa per tutte le occorrenze** uses the selected translation for the same original wherever it is compatible and still awaits translation in this run. The batch saves changes to closed files with backups. Changes in the open PO are ready for review and Save.
 
 When opening a PO with automatic reuse enabled, a missing translation with no match can receive its leading `<CLT=cltMIND>` or `<CLT=cltSYSTEM>` as a draft. The dialogue remains available for translation or later reuse. A standalone tag is excluded from reuse.
 
