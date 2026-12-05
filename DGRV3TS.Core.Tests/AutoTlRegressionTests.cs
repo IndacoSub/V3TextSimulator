@@ -52,6 +52,34 @@ internal static class AutoTlRegressionTests
             "AutoTL must reject a donor that changes a protected case variant.");
     }
 
+    public static void RunPoOnly(string root)
+    {
+        var directory = Path.Combine(root, "autotl-po-only");
+        Directory.CreateDirectory(directory);
+        const string original = "<CLT=cltSYSTEM>Enter the library?";
+        const string translated = "<CLT=cltSYSTEM>VAR_LIBRARY_MENU";
+        var current = Path.Combine(directory, "current.po");
+        var donor = Path.Combine(directory, "donor.po");
+        File.WriteAllText(current, $"""
+            msgctxt "0050 | current | Guide"
+            msgid "{original}"
+            msgstr ""
+            """);
+        File.WriteAllText(donor, $"""
+            msgctxt "0101 | donor | Guide"
+            msgid "{original}"
+            msgstr "{translated}"
+            """);
+
+        var document = TranslationDocument.Load(current);
+        var memory = TranslationMemory.Scan(directory, current);
+        var entry = document.Entries.Single();
+        var suggestions = TranslationReuse.FindSuggestions(memory, entry, 0, ["VAR_LIBRARY_MENU"], excludedFile: current);
+        Check(TranslationReuse.IsUntranslated(entry) && suggestions.Count == 1
+            && suggestions[0].SourceFile == donor && suggestions[0].Text == translated,
+            "AutoTL must reuse an exact translation from another PO, without a TXT companion.");
+    }
+
     public static void RunPairedTxt(string root)
     {
         var directory = Path.Combine(root, "autotl-paired-exports");
