@@ -7,6 +7,9 @@ namespace DGRV3TS.Core;
 /// <summary>Translation data independent of the UI, with explicit source text and safe persistence.</summary>
 public sealed partial class TranslationDocument
 {
+    private static readonly StringComparison FilePathComparison = OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     public List<TranslationEntry> Entries { get; } = [];
     public string? FilePath { get; private set; }
     public string FormatName { get; private set; } = "Progetto traduzione";
@@ -115,10 +118,31 @@ public sealed partial class TranslationDocument
             ".txt" => Utf8(WriteTxt()), ".stx" => WriteStx(), ".xlsx" => WriteXlsx(),
             _ => throw new NotSupportedException("Estensione non supportata: usa .json, .po, .vo, .txt, .stx o .xlsx.")
         };
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (FilePath is not null && string.Equals(path, FilePath, comparison)
+        if (FilePath is not null && string.Equals(path, FilePath, FilePathComparison)
             && (!File.Exists(path) || Hash(File.ReadAllBytes(path)) != diskHash))
             throw new IOException("Il file è stato modificato o rimosso da un altro programma. Salva con un altro nome.");
+        WriteAtomically(path, bytes);
+        FilePath = path;
+        diskHash = Hash(bytes);
+        FormatName = extension == ".json" ? "Progetto traduzione" : extension[1..].ToUpperInvariant();
+        IsDirty = false;
+    }
+
+    /// <summary>Writes the active text as a TXT copy and leaves the document's save state intact.</summary>
+    public void ExportTxt(string path)
+    {
+        path = Path.GetFullPath(path);
+        if (!Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Scegli una destinazione con estensione .txt.", nameof(path));
+        if (string.Equals(path, FilePath, FilePathComparison))
+            throw new ArgumentException("Scegli una destinazione diversa dal documento aperto.", nameof(path));
+
+        var bytes = Utf8(WriteTxt());
+        if (!File.Exists(path) || !bytes.AsSpan().SequenceEqual(File.ReadAllBytes(path))) WriteAtomically(path, bytes);
+    }
+
+    private static void WriteAtomically(string path, byte[] bytes)
+    {
         var directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -137,10 +161,6 @@ public sealed partial class TranslationDocument
             else File.Move(temporary, path);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        FilePath = path;
-        diskHash = Hash(bytes);
-        FormatName = extension == ".json" ? "Progetto traduzione" : extension[1..].ToUpperInvariant();
-        IsDirty = false;
     }
 
     private void Add(TranslationEntry entry, List<string>? translations = null)

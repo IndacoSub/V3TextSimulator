@@ -59,6 +59,8 @@ internal sealed partial class Operations
     private ToolStripMenuItem _helpMenu;
     private Button _openButton;
     private Button _saveButton;
+    private Button _translatePoFilesButton;
+    private Button _convertPoFilesButton;
     private Button _previousButton;
     private Button _nextButton;
     private Button _goButton;
@@ -79,6 +81,8 @@ internal sealed partial class Operations
     private ToolStripMenuItem _newItem;
     private ToolStripMenuItem _saveItem;
     private ToolStripMenuItem _saveAsItem;
+    private ToolStripMenuItem _mirrorTxtItem;
+    private ToolStripMenuItem _convertPoFilesItem;
     private ToolStripSeparator sepFile1;
     private ToolStripMenuItem _addEntryItem;
     private ToolStripMenuItem _loadWrdItem;
@@ -98,6 +102,7 @@ internal sealed partial class Operations
     private ToolStripMenuItem _scanMemoryItem;
     private ToolStripMenuItem _suggestItem;
     private ToolStripMenuItem _fillMemoryItem;
+    private ToolStripMenuItem _translatePoFilesItem;
     private ToolStripMenuItem _verticalItem;
     private ToolStripMenuItem _previewItem;
     private ToolStripSeparator sepTools1;
@@ -180,6 +185,8 @@ internal sealed partial class Operations
         _helpMenu = new ToolStripMenuItem();
         _openButton = new Button();
         _saveButton = new Button();
+        _translatePoFilesButton = new Button();
+        _convertPoFilesButton = new Button();
         _previousButton = new Button();
         _nextButton = new Button();
         _goButton = new Button();
@@ -200,6 +207,8 @@ internal sealed partial class Operations
         _newItem = new ToolStripMenuItem();
         _saveItem = new ToolStripMenuItem();
         _saveAsItem = new ToolStripMenuItem();
+        _mirrorTxtItem = new ToolStripMenuItem();
+        _convertPoFilesItem = new ToolStripMenuItem();
         sepFile1 = new ToolStripSeparator();
         _addEntryItem = new ToolStripMenuItem();
         _loadWrdItem = new ToolStripMenuItem();
@@ -219,6 +228,7 @@ internal sealed partial class Operations
         _scanMemoryItem = new ToolStripMenuItem();
         _suggestItem = new ToolStripMenuItem();
         _fillMemoryItem = new ToolStripMenuItem();
+        _translatePoFilesItem = new ToolStripMenuItem();
         _verticalItem = new ToolStripMenuItem();
         _previewItem = new ToolStripMenuItem();
         sepTools1 = new ToolStripSeparator();
@@ -380,7 +390,7 @@ internal sealed partial class Operations
 
         // Menus and command identities
         _fileMenu.Text = "File";
-        _fileMenu.DropDownItems.AddRange(new ToolStripItem[] { _openItem, _newItem, _saveItem, _saveAsItem, sepFile1, _addEntryItem, _loadWrdItem, _exportOriginalItem, sepFile2, _exitItem });
+        _fileMenu.DropDownItems.AddRange(new ToolStripItem[] { _openItem, _newItem, _saveItem, _saveAsItem, _mirrorTxtItem, _convertPoFilesItem, sepFile1, _addEntryItem, _loadWrdItem, _exportOriginalItem, sepFile2, _exitItem });
         _openItem.Text = "Apri file…";
         _openItem.Tag = "Open";
         _openItem.AccessibleName = "Apri file…";
@@ -397,6 +407,12 @@ internal sealed partial class Operations
         _saveAsItem.Tag = "SaveAs";
         _saveAsItem.AccessibleName = "Salva con nome / converti…";
         _saveAsItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.S;
+        _mirrorTxtItem.Name = "_mirrorTxtItem";
+        _mirrorTxtItem.Text = "Esporta anche il TXT in DGRV3 al salvataggio";
+        _mirrorTxtItem.CheckOnClick = true;
+        _convertPoFilesItem.Name = "_convertPoFilesItem";
+        _convertPoFilesItem.Text = "Converti più PO in TXT…";
+        _convertPoFilesItem.Tag = "ConvertPoFiles";
         _addEntryItem.Text = "Aggiungi dialogo…";
         _addEntryItem.Tag = "AddEntry";
         _addEntryItem.AccessibleName = "Aggiungi dialogo…";
@@ -411,6 +427,7 @@ internal sealed partial class Operations
         _exitItem.AccessibleName = "Esci";
         _translationMenu.Text = "Traduzione";
         _translationMenu.DropDownItems.AddRange(new ToolStripItem[] { _searchItem, _replaceItem, sepTranslation1, _previousItem, _nextItem, _nextUntranslatedItem, _markEmptyItem, _resetItem, _fastReadItem, sepTranslation2, _scanMemoryItem, _suggestItem, _fillMemoryItem });
+        _translationMenu.DropDownItems.Add(_translatePoFilesItem);
         _translationMenu.DropDownItems.Add(_reuseOnOpenItem);
         _reuseOnOpenItem.Name = "_reuseOnOpenItem";
         _reuseOnOpenItem.Text = "Riusa traduzioni automaticamente in apertura";
@@ -454,6 +471,9 @@ internal sealed partial class Operations
         _fillMemoryItem.Text = "Completa vuoti dalla memoria…";
         _fillMemoryItem.Tag = "FillMemory";
         _fillMemoryItem.AccessibleName = "Completa vuoti dalla memoria…";
+        _translatePoFilesItem.Name = "_translatePoFilesItem";
+        _translatePoFilesItem.Text = "AutoTL su più PO…";
+        _translatePoFilesItem.Tag = "TranslatePoFiles";
         _toolsMenu.Text = "Finestre e risorse";
         _toolsMenu.DropDownItems.AddRange(new ToolStripItem[] { _verticalItem, _previewItem, sepTools1, _assetRootItem, _importSpritesItem, _variablesItem, _reloadVariablesItem, _exportVoicedItem, sepTools2, _voiceItem, _speakItem, _copyImageItem, _saveImageItem });
         _verticalItem.Text = "Apri / riapri vista verticale";
@@ -605,6 +625,8 @@ internal sealed partial class Operations
         _navigation.Controls.Add(_verticalButton);
         _navigation.Controls.Add(_previewButton);
         _navigation.Controls.Add(_refreshPreviewButton);
+        _navigation.Controls.Add(_translatePoFilesButton);
+        _navigation.Controls.Add(_convertPoFilesButton);
         _searchBar.Controls.Add(_query);
         _searchBar.Controls.Add(_findButton);
         _searchBar.Controls.Add(_untranslated);
@@ -664,6 +686,32 @@ internal sealed partial class Operations
         _saveButton.BackColor = Color.White;
         _saveButton.AccessibleName = "Salva";
         _saveButton.TabIndex = 1;
+        _translatePoFilesButton.Name = "_translatePoFilesButton";
+        _translatePoFilesButton.Text = "AutoTL file…";
+        _translatePoFilesButton.Tag = "TranslatePoFiles";
+        _translatePoFilesButton.AutoSize = true;
+        _translatePoFilesButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        _translatePoFilesButton.MinimumSize = new Size(62, 31);
+        _translatePoFilesButton.Padding = new Padding(6, 2, 6, 2);
+        _translatePoFilesButton.Margin = new Padding(0, 2, 6, 2);
+        _translatePoFilesButton.FlatStyle = FlatStyle.Flat;
+        _translatePoFilesButton.FlatAppearance.BorderColor = Color.FromArgb(205, 215, 225);
+        _translatePoFilesButton.BackColor = Color.White;
+        _translatePoFilesButton.AccessibleName = "AutoTL su più PO…";
+        _translatePoFilesButton.TabIndex = 15;
+        _convertPoFilesButton.Name = "_convertPoFilesButton";
+        _convertPoFilesButton.Text = "PO → TXT…";
+        _convertPoFilesButton.Tag = "ConvertPoFiles";
+        _convertPoFilesButton.AutoSize = true;
+        _convertPoFilesButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        _convertPoFilesButton.MinimumSize = new Size(62, 31);
+        _convertPoFilesButton.Padding = new Padding(6, 2, 6, 2);
+        _convertPoFilesButton.Margin = new Padding(0, 2, 6, 2);
+        _convertPoFilesButton.FlatStyle = FlatStyle.Flat;
+        _convertPoFilesButton.FlatAppearance.BorderColor = Color.FromArgb(205, 215, 225);
+        _convertPoFilesButton.BackColor = Color.White;
+        _convertPoFilesButton.AccessibleName = "Converti più PO in TXT…";
+        _convertPoFilesButton.TabIndex = 16;
         _previousButton.Text = "←";
         _previousButton.Tag = "Previous";
         _previousButton.AutoSize = true;

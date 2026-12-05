@@ -80,7 +80,7 @@ internal sealed partial class Operations
         _progress.Text = $"{_document.Entries.Count(IsTranslated)}/{_document.Entries.Count} tradotti";
     }
 
-    private static bool IsTranslated(TranslationEntry entry) => entry.HasTranslation || !string.IsNullOrWhiteSpace(entry.Translation);
+    private static bool IsTranslated(TranslationEntry entry) => !TranslationReuse.IsUntranslated(entry);
 
     private void Navigate(int delta) { StopAutoplay(); SelectIndex(_index + delta); }
 
@@ -129,8 +129,8 @@ internal sealed partial class Operations
     private void StopActivities()
     {
         StopAutoplay();
-        _memoryScan?.Cancel();
-        _status.Text = _busy ? "Annullamento dell'indicizzazione…" : "Riproduzione interrotta.";
+        _fileOperation?.Cancel();
+        _status.Text = _busy ? "Interruzione dell'operazione…" : "Riproduzione interrotta.";
     }
 
     private void CopySource()

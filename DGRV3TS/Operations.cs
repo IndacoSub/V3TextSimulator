@@ -14,8 +14,8 @@ internal sealed partial class Operations : Form
     private int _displayedLanguage = -1;
     private bool _binding;
     private bool _busy;
-    private CancellationTokenSource? _memoryScan;
-    private bool _closeWhenScanStops;
+    private CancellationTokenSource? _fileOperation;
+    private bool _closeAfterOperation;
     private bool _catalogIsExplicit;
     private readonly HashSet<string> _hiddenVariableTokens = new(StringComparer.Ordinal);
     private string _assetRoot = AppContext.BaseDirectory;
@@ -53,7 +53,7 @@ internal sealed partial class Operations : Form
     {
         if (disposing)
         {
-            _memoryScan?.Cancel();
+            _fileOperation?.Cancel();
             _autoplay.Dispose();
             _editFeedback.Dispose();
             _vertical?.Dispose();

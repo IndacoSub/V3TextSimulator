@@ -203,9 +203,11 @@ For a team review, use the summary to compare surrounding dialogues rather than 
 
 After saving under another name or format, that file becomes the current document. Subsequent `Ctrl+S` saves to that new path. If you keep both a JSON snapshot and a PO deliverable, save each deliberately when needed.
 
+Use **PO → TXT…** to convert several PO files in one operation. Select the files and choose a destination folder. Enable **File → Esporta anche il TXT in DGRV3 al salvataggio** to use the sibling repository automatically. With the mode on, saving or converting `DGRV3PO/chapter2/file.po` exports `DGRV3/chapter2/file.txt`, using the contents of the PO on disk.
+
 ### Protect your work
 
-Saving keeps the previous destination as `<filename>.bak`. That is one previous version, not a full backup history. There is no automatic disk save.
+Saving keeps the previous destination as `<filename>.bak`. That is one previous version. Typing in the editor keeps changes in memory until you save.
 
 If another application changes or removes the open file, the editor refuses to overwrite it. Save under a different name and compare the versions. If you intentionally edit a PO externally, save or close your current work and reopen the external version before continuing.
 
@@ -419,6 +421,10 @@ To choose another source folder or rescan newly added files, use **Index memory 
 Candidates match the exact original and translation-language index. Eligible same-speaker translations are preferred. Automatic filling requires compatible tags and protected placeholders. A dictionary-defined `VAR_` token can express new translated text. Source-text copies are skipped. Different valid texts remain a conflict instead of being silently chosen.
 
 Use **Suggestions** to inspect candidates and source files for the current dialogue. Manually selecting an incompatible suggestion requires reviewing its placeholder warning. **Fill untranslated from memory** fills only unique candidates and leaves conflicts for manual review.
+
+Use **AutoTL file…** to fill unique translations in several selected PO files. The batch saves changes to closed files with a backup and reports conflicts. For the PO already open in the editor, review and save the proposed translations as usual.
+
+When a PO has an empty translation with no match on opening, the editor can prefill `<CLT=cltMIND>` or `<CLT=cltSYSTEM>` from the start of the original. The tag is a draft and the dialogue remains untranslated. AutoTL skips standalone tags.
 
 Reused text receives one `<SIGNAL_AutoTL>` marker. The preview hides that marker and any provenance tail, and draws the text in pink. That pink is a review signal, not evidence that the wording is correct. Read the full sentence in context and check tags before accepting it into your deliverable.
 

@@ -26,5 +26,6 @@ public sealed class TranslationEntry
     }
 
     /// <summary>The final text, preserving an intentional blank instead of falling back to the original.</summary>
-    public string DisplayText(bool original = false) => original || !HasTranslation && Translation.Length == 0 ? Original : Translation;
+    public string DisplayText(bool original = false) => original || !HasTranslation && Translation.Length == 0
+        || TranslationReuse.IsControlDraft(Original, Translation) ? Original : Translation;
 }

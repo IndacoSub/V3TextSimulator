@@ -27,6 +27,7 @@ internal sealed partial class Operations
         {
             ["Open"] = OpenFile, ["New"] = NewProject, ["Save"] = () => Save(false),
             ["SaveAs"] = () => Save(true), ["AddEntry"] = AddEntry, ["LoadWrd"] = LoadWrd,
+            ["ConvertPoFiles"] = ConvertPoFiles, ["TranslatePoFiles"] = TranslatePoFiles,
             ["ExportOriginal"] = ExportOriginal, ["Exit"] = Close,
             ["FocusSearch"] = () => { SetExtendedView(true); _query.Focus(); },
             ["Replace"] = Replace, ["Previous"] = () => Navigate(-1), ["Next"] = () => Navigate(1),
@@ -67,7 +68,7 @@ internal sealed partial class Operations
             if (command is null || !commands.TryGetValue(command, out var action)) return;
             if (_busy && ChangesDocument(command))
             {
-                _status.Text = "Indicizzazione in corso. Premi Stop per annullarla prima di cambiare documento.";
+                _status.Text = "Operazione in corso. Premi Stop per interromperla.";
                 return;
             }
             if (command is "Previous" or "Next")
@@ -111,7 +112,8 @@ internal sealed partial class Operations
     }
 
     private static bool ChangesDocument(string command) => command is
-        "Open" or "New" or "Save" or "SaveAs" or "AddEntry" or "LoadWrd" or "ScanMemory";
+        "Open" or "New" or "Save" or "SaveAs" or "AddEntry" or "LoadWrd" or "ScanMemory"
+        or "ConvertPoFiles" or "TranslatePoFiles";
 
     private void RefreshCommandState()
     {
@@ -181,7 +183,7 @@ internal sealed partial class Operations
         {
             StopAutoplay();
             _reuseOnOpen = _reuseOnOpenItem.Checked;
-            if (!_reuseOnOpen && _automaticMemoryScan) _memoryScan?.Cancel();
+            if (!_reuseOnOpen && _automaticMemoryScan) _fileOperation?.Cancel();
         };
         _variableQuery.TextChanged += (_, _) => FilterVariables();
         _category.SelectedIndexChanged += (_, _) => FilterVariables();
@@ -230,9 +232,9 @@ internal sealed partial class Operations
             StopAutoplay();
             if (_busy)
             {
-                _closeWhenScanStops = true;
-                _memoryScan?.Cancel();
-                _status.Text = "Annullamento dell'indicizzazione prima della chiusura…";
+                _closeAfterOperation = true;
+                _fileOperation?.Cancel();
+                _status.Text = "Interruzione dell'operazione prima della chiusura…";
                 e.Cancel = true;
             }
             else if (!ConfirmChanges()) e.Cancel = true;

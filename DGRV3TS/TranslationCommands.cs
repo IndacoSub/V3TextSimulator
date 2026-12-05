@@ -16,9 +16,7 @@ internal sealed partial class Operations
         if (_busy) return false;
         using var d = new FolderBrowserDialog { Description = "Cartella di traduzioni esistenti (incluse le sottocartelle)", UseDescriptionForTitle = true };
         if (d.ShowDialog(this) != DialogResult.OK) return false;
-        using var cancellation = new CancellationTokenSource();
-        _memoryScan = cancellation;
-        _busy = true; UseWaitCursor = true; RefreshCommandState();
+        using var cancellation = StartFileOperation();
         var file = _document.FilePath;
         var directory = d.SelectedPath;
         try
@@ -34,19 +32,29 @@ internal sealed partial class Operations
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         { _status.Text = "Indicizzazione annullata. La memoria precedente è stata conservata."; return false; }
         catch (Exception e) { MessageBox.Show(this, e.Message, "Memoria non disponibile"); return false; }
-        finally { FinishMemoryOperation(); }
+        finally { FinishFileOperation(); }
     }
 
-    private void FinishMemoryOperation()
+    private CancellationTokenSource StartFileOperation()
     {
-        _memoryScan = null;
+        var cancellation = new CancellationTokenSource();
+        _fileOperation = cancellation;
+        _busy = true;
+        UseWaitCursor = true;
+        RefreshCommandState();
+        return cancellation;
+    }
+
+    private void FinishFileOperation()
+    {
+        _fileOperation = null;
         _automaticMemoryScan = false;
         _busy = false;
         if (IsDisposed) return;
         UseWaitCursor = false; RefreshCommandState();
-        if (_closeWhenScanStops)
+        if (_closeAfterOperation)
         {
-            _closeWhenScanStops = false;
+            _closeAfterOperation = false;
             if (IsHandleCreated) BeginInvoke(new Action(Close));
         }
     }
@@ -59,11 +67,10 @@ internal sealed partial class Operations
             || !openedDocument.Entries.Any(TranslationReuse.IsUntranslated)) return;
         StopAutoplay();
         _automaticMemoryScan = true;
-        using var cancellation = new CancellationTokenSource();
-        _memoryScan = cancellation;
-        _busy = true; UseWaitCursor = true; RefreshCommandState();
+        using var cancellation = StartFileOperation();
         var language = openedDocument.SelectedLanguage;
-        var changed = 0;
+        var isPo = string.Equals(Path.GetExtension(openedDocument.FilePath), ".po", StringComparison.OrdinalIgnoreCase);
+        int changed = 0, prefilled = 0;
         try
         {
             var memory = _memory;
@@ -84,7 +91,11 @@ internal sealed partial class Operations
                 if (!TranslationReuse.IsUntranslated(entry)) continue;
                 var suggestions = TranslationReuse.FindSuggestions(memory, entry, language,
                     _catalog.ValidationTokens, excludedFile: openedDocument.FilePath);
-                if (suggestions.Count == 0) continue;
+                if (suggestions.Count == 0)
+                {
+                    if (isPo && TranslationReuse.PrefillPoControl(openedDocument, entry)) prefilled++;
+                    continue;
+                }
                 string? selected;
                 if (suggestions.Count == 1) selected = suggestions[0].Text;
                 else
@@ -101,8 +112,9 @@ internal sealed partial class Operations
                 openedDocument.UpdateTranslation(entry, TranslationReuse.PrepareTranslation(selected));
                 changed++;
             }
-            ReportAutoTlStatus(openedDocument, changed,
-                $"Memoria automatica: {changed} battute riutilizzate; {memory.Warnings.Count} avvisi di lettura.");
+            var summary = $"Memoria automatica: {changed} battute riutilizzate; {memory.Warnings.Count} avvisi di lettura.";
+            if (prefilled > 0) summary += $" Tag iniziali inseriti in {prefilled} battute da tradurre.";
+            ReportAutoTlStatus(openedDocument, changed, summary);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         { if (!IsDisposed) _status.Text = $"Ricerca automatica annullata. {changed} modifiche già applicate restano in memoria."; }
@@ -112,7 +124,7 @@ internal sealed partial class Operations
         {
             if (!IsDisposed && ReferenceEquals(openedDocument, _document))
             { _vertical?.SetDocument(openedDocument, Current); SelectIndex(_index); }
-            FinishMemoryOperation();
+            FinishFileOperation();
         }
     }
 
@@ -161,14 +173,7 @@ internal sealed partial class Operations
         if (_memory is null && !await ScanMemoryAsync()) return;
         if (_memory is null || !ReferenceEquals(document, _document) || language != document.SelectedLanguage) return;
         if (MessageBox.Show(this, "Completare le traduzioni vuote con i soli suggerimenti univoci? Le traduzioni esistenti non saranno sostituite.", "Memoria di traduzione", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        int changed = 0, conflicts = 0;
-        foreach (var e in _document.Entries.Where(e => !IsTranslated(e)))
-        {
-            var suggestions = TranslationReuse.FindSuggestions(_memory, e, language,
-                _catalog.ValidationTokens, excludedFile: _document.FilePath);
-            if (suggestions.Count == 1) { _document.UpdateTranslation(e, TranslationReuse.PrepareTranslation(suggestions[0].Text)); changed++; }
-            else if (suggestions.Count > 1) conflicts++;
-        }
+        var (changed, conflicts) = TranslationReuse.ApplyUnambiguous(document, _memory, _catalog.ValidationTokens);
         _vertical?.SetDocument(_document, Current); SelectIndex(_index);
         ReportAutoTlStatus(document, changed, $"Completate {changed} battute · {conflicts} conflitti lasciati alla revisione manuale.");
     }

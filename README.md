@@ -86,6 +86,10 @@ A populated PO `msgstr` can be reused even when it matches its `msgid`. An empty
 
 **Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
 
+**AutoTL file…** fills unambiguous translations in selected PO files using the memory from each file's folder. It saves changed closed files with backups and reports conflicts for review. Changes to the PO already open in the editor are ready for review and Save.
+
+When opening a PO with automatic reuse enabled, a missing translation with no match can receive its leading `<CLT=cltMIND>` or `<CLT=cltSYSTEM>` as a draft. The dialogue remains available for translation or later reuse. A standalone tag is excluded from reuse.
+
 **Stop** also cancels indexing and retains the previous memory. Commands that change the document or its filename are disabled during indexing, while text editing remains available. Closing the editor cancels the scan before handling unsaved changes normally.
 
 ## Documents and saving
@@ -106,7 +110,9 @@ Dialogue line breaks are serialized as `\n` in PO, VO and JSON. Multiline PO dia
 
 Pasting and exporting a translation removes trailing line breaks, including game-style `\n`. Breaks inside the dialogue are preserved.
 
-PO-to-TXT conversion writes UTF-8 without a BOM, wraps dialogues in braces, and follows the PO's line endings and final newline. The export only uses the open document.
+PO-to-TXT conversion writes UTF-8 without a BOM, wraps dialogues in braces, and follows the PO's line endings and final newline. **PO → TXT…** converts a selection of PO files to one destination folder.
+
+Enable **File → Esporta anche il TXT in DGRV3 al salvataggio** for the current session to export each saved PO to the sibling repository. Saving `DGRV3PO/chapter2/file.po` writes `DGRV3/chapter2/file.txt`. The same option uses mirrored paths for bulk conversion and for PO files saved by bulk AutoTL. Keep the two repository directories next to each other.
 
 To compare a PO export with an existing TXT from the repository root, run:
 

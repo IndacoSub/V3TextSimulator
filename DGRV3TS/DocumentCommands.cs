@@ -81,7 +81,15 @@ internal sealed partial class Operations
             if (d.ShowDialog(this) != DialogResult.OK) return false;
             path = d.FileName;
         }
-        return Safe(() => { _document.Save(path); UpdateStatus(); _status.Text = $"Salvato {Path.GetFileName(path)}"; });
+        if (!Safe(() => _document.Save(path))) return false;
+        UpdateStatus();
+        _status.Text = $"Salvato {Path.GetFileName(path)}";
+        if (_mirrorTxtItem.Checked && Path.GetExtension(path).Equals(".po", StringComparison.OrdinalIgnoreCase))
+        {
+            var exported = Safe(() => ExportSavedPo(path, PoTxtPaths.MirroredDestination(path)));
+            _status.Text += exported ? " e TXT in DGRV3" : " · esportazione TXT da riprovare";
+        }
+        return true;
     }
 
     private void LoadWrd()

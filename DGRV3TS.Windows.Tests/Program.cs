@@ -42,6 +42,7 @@ internal static class Program
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: true);
                     await CheckPoLineBreaksOnSave(folder.FullName);
                     await CheckEmptySuggestions(folder.FullName);
+                    await CheckPoBatches(folder.FullName);
                     exitCode = 0;
                 }
                 catch (Exception error)
@@ -453,32 +454,136 @@ internal static class Program
 
         async Task CheckMessage(string expected)
         {
-            var observed = VerifyAndClose();
+            var observed = CloseMessageBox(editor, "Suggerimenti per questa battuta", expected);
             suggest.PerformClick();
             await observed;
+        }
+    }
 
-            async Task VerifyAndClose()
-            {
-                nint dialog = 0;
-                await WaitFor(() =>
-                {
-                    const uint owner = 4;
-                    while ((dialog = FindWindowExW(0, dialog, "#32770", null)) != 0)
-                        if (GetWindow(dialog, owner) == editor.Handle) return true;
-                    return false;
-                }, "Suggestions information dialog");
-                try
-                {
-                    if (FindWindowExW(dialog, 0, "Static", expected) == 0)
-                        throw new InvalidOperationException($"Missing Suggestions message [{expected}].");
-                }
-                finally
-                {
-                    const uint close = 0x0010;
-                    if (!PostMessageW(dialog, close, 0, 0))
-                        throw new Win32Exception(Marshal.GetLastWin32Error());
-                }
-            }
+    private static async Task CheckPoBatches(string fixture)
+    {
+        var root = Path.Combine(fixture, "po-batch");
+        var folder = Directory.CreateDirectory(Path.Combine(root, "DGRV3PO", "chapter2")).FullName;
+        var txtRoot = Directory.CreateDirectory(Path.Combine(root, "DGRV3")).FullName;
+        var opened = Path.Combine(folder, "working.po");
+        var second = Path.Combine(folder, "second.po");
+        var third = Path.Combine(folder, "third.po");
+        var donor = Path.Combine(folder, "donor.po");
+        File.WriteAllText(opened, """
+            msgid "<CLT=cltMIND>Inspect the lantern."
+            msgstr ""
+
+            msgid "<CLT=cltSYSTEM>Check the dial."
+            msgstr ""
+
+            msgid "<CLT=cltSYSTEM>"
+            msgstr ""
+            """);
+        File.WriteAllText(second, """
+            msgid "Where is the map?"
+            msgstr ""
+
+            msgid "The door is open."
+            msgstr ""
+
+            msgid "Keep the lantern."
+            msgstr "Tieni la lanterna."
+            """);
+        File.WriteAllText(third, "msgid \"Where is the map?\"\nmsgstr \"\"\n");
+        File.WriteAllText(donor, """
+            msgid "Where is the map?"
+            msgstr "Dov'è la mappa?"
+
+            msgid "The door is open."
+            msgstr "La porta è aperta."
+
+            msgid "<CLT=cltSYSTEM>"
+            msgstr "<CLT=cltSYSTEM>Solo un esempio."
+            """);
+        var secondBefore = File.ReadAllBytes(second);
+
+        using var editor = new Operations(opened);
+        editor.Show();
+        var save = Find<Button>(editor, "_saveButton");
+        var edit = Find<RichTextBox>(editor, "_translation");
+        await WaitFor(() => save.Enabled && edit.Text == "<CLT=cltMIND>", "Draft prefill on opening the PO");
+        var status = Find<StatusStrip>(editor, "_statusStrip");
+        Equal("0/3 tradotti", status.Items["_progress"]!.Text, "The two prefix drafts and the bare control are untranslated");
+
+        var mirror = editor.MainMenuStrip!.Items.OfType<ToolStripMenuItem>()
+            .SelectMany(item => item.DropDownItems.OfType<ToolStripMenuItem>())
+            .Single(item => item.Name == "_mirrorTxtItem");
+        mirror.PerformClick();
+        Equal(true, mirror.Checked, "Mirror option can be enabled from the File menu");
+        save.PerformClick();
+        var written = TranslationDocument.Load(opened).Entries;
+        Equal("<CLT=cltMIND>", written[0].Translation, "Saved mind prefix");
+        Equal("<CLT=cltSYSTEM>", written[1].Translation, "Saved system prefix");
+        Equal("", written[2].Translation, "Standalone tag is not filled by AutoTL");
+        var liveTxt = Path.Combine(txtRoot, "chapter2", "working.txt");
+        Equal(written[0].Original, TranslationDocument.Load(liveTxt).Entries[0].Original, "Mirrored TXT retains the original until the draft is translated");
+        var savedOpenBytes = File.ReadAllBytes(opened);
+
+        File.WriteAllText(Path.Combine(folder, "new-donor.po"), """
+            msgid "<CLT=cltMIND>Inspect the lantern."
+            msgstr "<CLT=cltMIND>Esamina la lanterna."
+
+            msgid "The door is open."
+            msgstr "Il portone è aperto."
+            """);
+        Equal(true, Find<Button>(editor, "_translatePoFilesButton").Enabled, "Batch AutoTL button");
+        var report = CloseMessageBox(editor, "AutoTL su più PO");
+        await editor.TranslatePoFilesAsync([opened, second, third]);
+        await report;
+        const string expected = "Dov'è la mappa?" + TranslationReuse.Marker;
+        written = TranslationDocument.Load(second).Entries;
+        Equal(expected, written[0].Translation, "Batch AutoTL applied a unique compatible candidate");
+        Equal("", written[1].Translation, "Batch AutoTL left competing translations for review");
+        Equal("Tieni la lanterna.", written[2].Translation, "Batch AutoTL retained reviewed work");
+        Equal(expected, TranslationDocument.Load(third).Entries.Single().Translation, "Batch AutoTL processed the second closed PO");
+        Equal(true, secondBefore.SequenceEqual(File.ReadAllBytes(second + ".bak")), "Batch PO backup");
+        Equal(expected, TranslationDocument.Load(Path.Combine(txtRoot, "chapter2", "third.txt")).Entries.Single().Original,
+            "The same batch mirrored the saved PO");
+        Equal("<CLT=cltMIND>Esamina la lanterna." + TranslationReuse.Marker, edit.Text, "Batch refreshed the open draft");
+        Equal(true, savedOpenBytes.SequenceEqual(File.ReadAllBytes(opened)), "The already open PO stayed in the editor until Save");
+        save.PerformClick();
+        Equal(edit.Text, TranslationDocument.Load(liveTxt).Entries[0].Original, "Saving again exports the translation to the same TXT");
+
+        var output = Directory.CreateDirectory(Path.Combine(root, "converted")).FullName;
+        var broken = Path.Combine(folder, "broken.po");
+        File.WriteAllText(broken, "Unreadable fixture");
+        var firstBefore = File.ReadAllBytes(opened);
+        Equal(true, Find<Button>(editor, "_convertPoFilesButton").Enabled, "Batch conversion button");
+        report = CloseMessageBox(editor, "Converti PO in TXT");
+        await editor.ConvertPoFilesAsync([second, broken, opened], output);
+        await report;
+        Equal(expected, TranslationDocument.Load(Path.Combine(output, "second.txt")).Entries[0].Original, "Batch TXT conversion");
+        Equal(false, File.Exists(Path.Combine(output, "broken.txt")), "A malformed PO does not produce a TXT");
+        Equal(true, File.ReadAllBytes(liveTxt).SequenceEqual(File.ReadAllBytes(Path.Combine(output, "working.txt"))), "Conversion continues after a bad PO and matches the mirrored TXT byte for byte");
+        Equal(true, firstBefore.SequenceEqual(File.ReadAllBytes(opened)), "Batch conversion leaves the PO untouched");
+        Console.WriteLine("PASS opening prefixes, bulk AutoTL, mirrored saves and bulk PO-to-TXT conversion");
+    }
+
+    private static async Task CloseMessageBox(Operations editor, string title, string? expected = null)
+    {
+        nint dialog = 0;
+        await WaitFor(() =>
+        {
+            const uint owner = 4;
+            while ((dialog = FindWindowExW(0, dialog, "#32770", title)) != 0)
+                if (GetWindow(dialog, owner) == editor.Handle) return true;
+            return false;
+        }, title);
+        try
+        {
+            if (expected is not null && FindWindowExW(dialog, 0, "Static", expected) == 0)
+                throw new InvalidOperationException($"Missing message [{expected}].");
+        }
+        finally
+        {
+            const uint close = 0x0010;
+            if (!PostMessageW(dialog, close, 0, 0))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
         }
     }
 

@@ -115,8 +115,9 @@ public sealed class TranslationMemory
                                 if (string.IsNullOrWhiteSpace(entry.Original)) continue;
                                 var key = OriginalKey(entry.Original, language);
                                 if (!occurrences.TryGetValue(key, out var matches)) occurrences[key] = matches = new(1);
-                                matches.Add((path, TranslationReuse.IsUntranslated(entry)));
-                                AddCandidate(key, entry.Translation, entry.Speaker, path);
+                                var untranslated = TranslationReuse.IsUntranslated(entry);
+                                matches.Add((path, untranslated));
+                                if (!untranslated) AddCandidate(key, entry.Translation, entry.Speaker, path);
                             }
                         }
                     }
