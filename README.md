@@ -102,12 +102,12 @@ TXT and STX store only final text: untranslated rows retain the source; intentio
 
 Dialogue line breaks are serialized as `\n` in PO, VO and JSON. PO also writes each dialogue field on a single physical line. TXT, STX and XLSX store game-style `\n` inside dialogue values. Unedited spreadsheet formulas are preserved.
 
-When exporting a PO to TXT, a sibling TXT with the same basename and identical dialogue rows supplies the exact output bytes, including its BOM, line endings and final newline.
+PO-to-TXT conversion writes UTF-8 without a BOM, wraps dialogues in braces, and follows the PO's line endings and final newline. The export only uses the open document.
 
 To compare a PO export with an existing TXT from the repository root, run:
 
 ```sh
-dotnet run --project tools/DGRV3TS.CompareText -- documento.po riferimento.txt
+dotnet run --project tools/DGRV3TS.CompareText -- "path/to/po-repository/documento.po" "path/to/txt-repository/riferimento.txt"
 ```
 
 The comparison uses the dialogue text that the app exports and reports byte equality separately. It leaves both inputs untouched. Exit code `0` means the dialogue text matches, `1` means it differs and `2` means the comparison could not run.

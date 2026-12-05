@@ -112,7 +112,7 @@ public sealed partial class TranslationDocument
         var bytes = extension switch
         {
             ".json" => WriteProject(), ".po" => Utf8(WritePo()), ".vo" => Utf8(WriteVo()),
-            ".txt" => WriteTxt(), ".stx" => WriteStx(), ".xlsx" => WriteXlsx(),
+            ".txt" => Utf8(WriteTxt()), ".stx" => WriteStx(), ".xlsx" => WriteXlsx(),
             _ => throw new NotSupportedException("Estensione non supportata: usa .json, .po, .vo, .txt, .stx o .xlsx.")
         };
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

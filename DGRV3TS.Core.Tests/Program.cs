@@ -51,7 +51,7 @@ try
     Test("Unchanged canonical PO, TXT, VO, JSON and STX saves are byte-identical", () => SaveRoundTripTests.CheckCanonicalFiles(folder));
     Test("Wrapped PO saves to the expected single-line fields and is stable on the next save", () => SaveRoundTripTests.CheckWrappedPo(folder));
     Test("Unchanged XLSX saves retain every package part payload", () => SaveRoundTripTests.CheckWorkbookParts(folder));
-    Test("PO to TXT export retains the sibling bytes only when all dialogue text matches", () => SaveRoundTripTests.CheckPairedPoExport(folder));
+    Test("PO to TXT export matches a reference in a separate directory", () => SaveRoundTripTests.CheckIndependentPoExport(folder));
     Test("v25 PO context: arbitrary line IDs, origin, speaker, expression and voice at EOF", () =>
     {
         var path = Write("source.po", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\n#. context note\n#: chapter:9\nmsgctxt \"107 | c00_001 | C000_Saiha | anim005 | vic_Saiha_001\"\nmsgid \"\"\n\"Hello \\\"world\\\"\\n\"\n\"<NAME> \\\\ end\"\nmsgstr \"Ciao\"\n\nmsgctxt \"55555 | AI_intro | AI_Aiba | vic_Aiba_001\"\nmsgid \"Second\"\nmsgstr \"\"");
