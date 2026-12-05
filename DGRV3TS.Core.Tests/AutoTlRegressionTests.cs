@@ -105,6 +105,21 @@ internal static class AutoTlRegressionTests
             "An explicitly mapped word remains a protected token.");
     }
 
+    public static void RunUnchangedCues()
+    {
+        const string pause = "<CLT=cltMIND>...";
+        const string sound = "<CLT=cltSYSTEM>*click...*";
+        Check(TranslationReuse.GetUnchangedCue(pause) == pause, "An ellipsis can be kept with its original tag.");
+        Check(TranslationReuse.GetUnchangedCue("…") == "…", "A standalone typographic ellipsis can be kept.");
+        Check(TranslationReuse.GetUnchangedCue(sound) == sound, "The known system sound cue can be kept.");
+        Check(TranslationReuse.GetUnchangedCue("<CLT=cltSYSTEM>*click on the window...*") is null,
+            "The cue rule must not keep an untranslated instruction.");
+        Check(TranslationReuse.GetUnchangedCue("<CLT=cltMIND>*click...*") is null,
+            "The sound fallback is reserved for the system cue.");
+        Check(TranslationReuse.GetUnchangedCue("<CLT=cltMIND><NAME>...") is null,
+            "A placeholder followed by an ellipsis must still require a donor.");
+    }
+
     public static void RunPairedTxt(string root)
     {
         var directory = Path.Combine(root, "autotl-paired-exports");

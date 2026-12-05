@@ -84,6 +84,8 @@ Suggestions match the original and translation-language index, preferring the sa
 
 **Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
 
+When no usable donor exists, AutoTL keeps standalone ellipses and the system cue `*click...*` as written, including their original tags.
+
 **Stop** also cancels indexing and retains the previous memory. Commands that change the document or its filename are disabled during indexing, while text editing remains available. Closing the editor cancels the scan before handling unsaved changes normally.
 
 ## Documents and saving

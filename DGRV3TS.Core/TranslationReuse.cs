@@ -11,6 +11,18 @@ public static class TranslationReuse
     public static bool SupportsAutomaticReuse(string? path) => Path.GetExtension(path ?? "").ToLowerInvariant()
         is ".po" or ".vo" or ".xlsx";
 
+    /// <summary>Keeps a known language-neutral cue when memory has no suitable translation.</summary>
+    public static string? GetUnchangedCue(string original)
+    {
+        var source = CandidateText(original);
+        if (!source.Contains("...", StringComparison.Ordinal) && !source.Contains('…')) return null;
+        var content = TranslationTools.PreviewText(source).Trim();
+        if (content is "..." or "…") return source;
+        if (source.StartsWith("<CLT=cltSYSTEM>", StringComparison.Ordinal)
+            && content.Equals("*click...*", StringComparison.OrdinalIgnoreCase)) return source;
+        return null;
+    }
+
     /// <summary>Keep all game controls. Only an earlier AutoTL marker and its provenance tail are removed.</summary>
     public static string CandidateText(string text)
     {

@@ -311,6 +311,15 @@ internal static class Program
             """);
         if (allAutomatic)
         {
+            File.AppendAllText(target, "\n\n" + """
+                msgctxt "0002 | station | Archivist"
+                msgid "<CLT=cltMIND>..."
+                msgstr ""
+
+                msgctxt "0003 | station | Archivist"
+                msgid "<CLT=cltSYSTEM>*click...*"
+                msgstr ""
+                """);
             File.WriteAllText(Path.Combine(folder, "other-source.po"), """
                 msgctxt "0020 | plaza | Archivist"
                 msgid "<CLT=cltSYSTEM>Where is the clock tower?"
@@ -352,6 +361,11 @@ internal static class Program
         var saved = TranslationDocument.Load(target).Entries;
         Equal(reused, saved[0].Translation, "Reused token in the saved PO");
         Equal(secondTranslation, saved[1].Translation, "Second translation in the saved PO");
+        if (allAutomatic)
+        {
+            Equal("<CLT=cltMIND>..." + TranslationReuse.Marker, saved[2].Translation, "Ellipsis without a donor");
+            Equal("<CLT=cltSYSTEM>*click...*" + TranslationReuse.Marker, saved[3].Translation, "System cue without a donor");
+        }
         if (!File.ReadAllBytes(donor).SequenceEqual(donorBefore))
             throw new InvalidOperationException("Automatic reuse modified the donor PO.");
         Console.WriteLine(allAutomatic ? "PASS completed AutoTL invites the user to review before saving"

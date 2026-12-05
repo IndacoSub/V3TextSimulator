@@ -42,6 +42,7 @@ try
     Test("AutoTL donor filtering, speaker fallback and whole-token case variants", () => AutoTlRegressionTests.Run(folder));
     Test("AutoTL reuses PO-only translations containing a dictionary variable", () => AutoTlRegressionTests.RunPoOnly(folder));
     Test("AutoTL accepts bare glossary names and ignores trailing breaks when comparing candidates", () => AutoTlRegressionTests.RunDictionaryWords(folder));
+    Test("AutoTL can keep standalone ellipses and the known system sound cue", AutoTlRegressionTests.RunUnchangedCues);
     Test("AutoTL pairs aligned TXT exports with PO originals and accepts new glossary tokens", () => AutoTlRegressionTests.RunPairedTxt(folder));
     Test("AutoTL deduplicates reviewed candidates and retains actual conflicts", () => AutoTlWorkflowTests.CheckConflicts(folder));
     Test("AutoTL rejects reordered PO/TXT pairs with equal row counts", () => AutoTlWorkflowTests.CheckPairedFiles(folder));
