@@ -101,7 +101,8 @@ internal sealed partial class Operations
                 openedDocument.UpdateTranslation(entry, TranslationReuse.PrepareTranslation(selected));
                 changed++;
             }
-            _status.Text = $"Memoria automatica: {changed} battute riutilizzate; {memory.Warnings.Count} avvisi di lettura.";
+            ReportAutoTlStatus(openedDocument, changed,
+                $"Memoria automatica: {changed} battute riutilizzate; {memory.Warnings.Count} avvisi di lettura.");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         { if (!IsDisposed) _status.Text = $"Ricerca automatica annullata. {changed} modifiche già applicate restano in memoria."; }
@@ -157,7 +158,15 @@ internal sealed partial class Operations
             else if (suggestions.Count > 1) conflicts++;
         }
         _vertical?.SetDocument(_document, Current); SelectIndex(_index);
-        _status.Text = $"Completate {changed} battute · {conflicts} conflitti lasciati alla revisione manuale.";
+        ReportAutoTlStatus(document, changed, $"Completate {changed} battute · {conflicts} conflitti lasciati alla revisione manuale.");
+    }
+
+    private void ReportAutoTlStatus(TranslationDocument document, int changed, string summary)
+    {
+        var allAutomatic = changed > 0 && document.Entries.All(entry =>
+            entry.Translation.Contains(TranslationReuse.Marker, StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(TranslationReuse.CandidateText(entry.Translation)));
+        _status.Text = allAutomatic ? "AutoTL ha completato tutte le battute. Rileggile prima di salvare." : summary;
     }
 
     private void Replace()

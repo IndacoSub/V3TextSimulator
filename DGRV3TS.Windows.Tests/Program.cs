@@ -38,7 +38,8 @@ internal static class Program
                     await CheckPreview(editor, folder.FullName);
                     await CheckClipboardPaste(editor);
                     await CheckNavigation(editor);
-                    await CheckAutomaticReuseOnOpen(folder.FullName);
+                    await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: false);
+                    await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: true);
                     exitCode = 0;
                 }
                 catch (Exception error)
@@ -282,22 +283,22 @@ internal static class Program
         Console.WriteLine("PASS duplicate Next and Previous clicks and non-mouse button activation");
     }
 
-    private static async Task CheckAutomaticReuseOnOpen(string fixture)
+    private static async Task CheckAutomaticReuseOnOpen(string fixture, bool allAutomatic)
     {
-        var folder = Directory.CreateDirectory(Path.Combine(fixture, "po-reuse")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(fixture, allAutomatic ? "po-reuse-complete" : "po-reuse-reviewed")).FullName;
         var target = Path.Combine(folder, "working.po");
         var donor = Path.Combine(folder, "glossary-source.po");
         const string reviewed = "Testo approvato";
         const string reused = "<CLT=cltSYSTEM>Vēn indica VAR_CLOCK_TOWER" + TranslationReuse.Marker;
         File.WriteAllText(Path.Combine(folder, "vars_bak.txt"), "Vēn\nVAR_CLOCK_TOWER, Torre dell'orologio");
-        File.WriteAllText(target, """
+        File.WriteAllText(target, $"""
             msgctxt "0000 | station | Archivist"
             msgid "<CLT=cltSYSTEM>Where is the clock tower?"
             msgstr ""
 
             msgctxt "0001 | station | Archivist"
             msgid "The bell is quiet."
-            msgstr "Testo approvato"
+            msgstr "{(allAutomatic ? "" : reviewed)}"
             """);
         File.WriteAllText(donor, """
             msgctxt "0010 | plaza | Archivist"
@@ -316,18 +317,25 @@ internal static class Program
         var translation = Find<RichTextBox>(editor, "_translation");
         var save = Find<Button>(editor, "_saveButton");
         await WaitFor(() => save.Enabled && translation.Text == reused, "Automatic PO reuse on opening");
+        var status = Find<StatusStrip>(editor, "_statusStrip").Items["_status"]!;
+        var expectedStatus = allAutomatic
+            ? "AutoTL ha completato tutte le battute. Rileggile prima di salvare."
+            : "Memoria automatica: 1 battute riutilizzate; 0 avvisi di lettura.";
+        Equal(expectedStatus, status.Text, "AutoTL completion status");
         if (!File.ReadAllBytes(target).SequenceEqual(targetBefore))
             throw new InvalidOperationException("Opening the editor overwrote the PO before Save.");
 
         Find<Button>(editor, "_nextButton").PerformClick();
-        Equal(reviewed, translation.Text, "Previously approved translation after automatic reuse");
+        var secondTranslation = allAutomatic ? "Una versione diversa" + TranslationReuse.Marker : reviewed;
+        Equal(secondTranslation, translation.Text, "Second translation after automatic reuse");
         save.PerformClick();
         var saved = TranslationDocument.Load(target).Entries;
         Equal(reused, saved[0].Translation, "Reused token in the saved PO");
-        Equal(reviewed, saved[1].Translation, "Previously approved translation in the saved PO");
+        Equal(secondTranslation, saved[1].Translation, "Second translation in the saved PO");
         if (!File.ReadAllBytes(donor).SequenceEqual(donorBefore))
             throw new InvalidOperationException("Automatic reuse modified the donor PO.");
-        Console.WriteLine("PASS opening a PO reuses a glossary token and preserves reviewed translations on save");
+        Console.WriteLine(allAutomatic ? "PASS completed AutoTL invites the user to review before saving"
+            : "PASS opening a PO reuses a glossary token and preserves reviewed translations on save");
     }
 
     private static async Task ClickWithMouse(Button button, int count)
