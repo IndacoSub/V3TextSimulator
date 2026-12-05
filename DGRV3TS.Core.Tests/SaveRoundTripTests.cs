@@ -84,6 +84,32 @@ internal static class SaveRoundTripTests
         }
     }
 
+    public static void CheckPairedPoExport(string root)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "unchanged-po-export")).FullName;
+        var po = Path.Combine(folder, "station.po");
+        var companion = Path.Combine(folder, "station.TXT");
+        var export = Path.Combine(folder, "export.txt");
+        CreateDocument().Save(po);
+        var originalTxt = new UTF8Encoding(true);
+        File.WriteAllText(companion, "{\r\nInizio\\nVAR_SAMPLE_MAP\r\nUntranslated sample\r\n}\r\n", originalTxt);
+        var expected = File.ReadAllBytes(companion);
+
+        var loaded = TranslationDocument.Load(po);
+        loaded.Save(export);
+        ExpectBytes(expected, File.ReadAllBytes(export), "PO export with a matching sibling");
+        loaded.Save(export);
+        ExpectBytes(expected, File.ReadAllBytes(export), "second PO export with an unchanged text");
+
+        loaded = TranslationDocument.Load(po);
+        loaded.UpdateTranslation(loaded.Entries[0], "Testo aggiornato");
+        loaded.Save(export);
+        var changed = TranslationDocument.Load(export);
+        if (changed.Entries.Count != 2 || changed.Entries[0].Original != "Testo aggiornato")
+            throw new InvalidOperationException("The sibling TXT must not replace newly translated text.");
+        ExpectBytes(expected, File.ReadAllBytes(companion), "unmodified sibling TXT");
+    }
+
     private static TranslationDocument CreateDocument()
     {
         var document = TranslationDocument.Create();

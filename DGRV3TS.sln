@@ -11,6 +11,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DGRV3TS.Core.Tests", "DGRV3
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DGRV3TS.Windows.Tests", "DGRV3TS.Windows.Tests\DGRV3TS.Windows.Tests.csproj", "{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{FBF93A4E-16C4-469D-BEEE-3B9B9E3BE244}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DGRV3TS.CompareText", "tools\DGRV3TS.CompareText\DGRV3TS.CompareText.csproj", "{68F0D877-80CF-447A-A683-941C168D5CAF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,11 +37,18 @@ Global
 		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Release|Any CPU.Build.0 = Release|Any CPU
+		{68F0D877-80CF-447A-A683-941C168D5CAF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{68F0D877-80CF-447A-A683-941C168D5CAF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{68F0D877-80CF-447A-A683-941C168D5CAF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{68F0D877-80CF-447A-A683-941C168D5CAF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {FB8CBEAE-0319-43C0-A2D3-564C8DBDADEE}
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{68F0D877-80CF-447A-A683-941C168D5CAF} = {FBF93A4E-16C4-469D-BEEE-3B9B9E3BE244}
 	EndGlobalSection
 EndGlobal

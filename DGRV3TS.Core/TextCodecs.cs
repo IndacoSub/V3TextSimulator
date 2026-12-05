@@ -158,21 +158,54 @@ public sealed partial class TranslationDocument
 
     private void ReadTxt(string text)
     {
-        txtFinalNewline = text.EndsWith('\n') || text.EndsWith('\r');
-        var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n').ToList();
-        if (txtFinalNewline) lines.RemoveAt(lines.Count - 1);
-        txtBraces = lines.Count >= 2 && lines[0] == "{" && lines[^1] == "}";
-        if (txtBraces) { lines.RemoveAt(lines.Count - 1); lines.RemoveAt(0); }
-        if (text.Length == 0) lines.Clear();
-        foreach (var line in lines) Add(new TranslationEntry { Id = (Entries.Count + 1).ToString(), Original = line });
+        foreach (var line in ReadTxtLines(text, out txtBraces, out txtFinalNewline))
+            Add(new TranslationEntry { Id = (Entries.Count + 1).ToString(), Original = line });
     }
 
-    private string WriteTxt()
+    private static List<string> ReadTxtLines(string text, out bool braces, out bool finalNewline)
+    {
+        finalNewline = text.EndsWith('\n') || text.EndsWith('\r');
+        var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n').ToList();
+        if (finalNewline) lines.RemoveAt(lines.Count - 1);
+        braces = lines.Count >= 2 && lines[0] == "{" && lines[^1] == "}";
+        if (braces) { lines.RemoveAt(lines.Count - 1); lines.RemoveAt(0); }
+        if (text.Length == 0) lines.Clear();
+        return lines;
+    }
+
+    private byte[] WriteTxt()
     {
         var lines = Entries.Select(e => TranslationTools.EscapeLineBreaks(ExportText(e))).ToList();
+        if (MatchingPoTextExport(lines) is { } original) return original;
         // Keep imported TXT wrappers; v25 export from structured formats uses braces.
         if (txtBraces || sourceExtension != ".txt") { lines.Insert(0, "{"); lines.Add("}"); }
-        return string.Join(newline, lines) + (txtFinalNewline ? newline : "");
+        return Utf8(string.Join(newline, lines) + (txtFinalNewline ? newline : ""));
+    }
+
+    private byte[]? MatchingPoTextExport(List<string> lines)
+    {
+        if (sourceExtension != ".po" || FilePath is null) return null;
+        var pairedPath = Path.ChangeExtension(FilePath, ".txt");
+        try
+        {
+            if (!File.Exists(pairedPath))
+            {
+                var name = Path.GetFileNameWithoutExtension(pairedPath);
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                var matches = Directory.EnumerateFiles(Path.GetDirectoryName(pairedPath)!)
+                    .Where(path => Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase)
+                        && Path.GetFileNameWithoutExtension(path).Equals(name, comparison))
+                    .Take(2).ToArray();
+                if (matches.Length != 1) return null;
+                pairedPath = matches[0];
+            }
+            var bytes = File.ReadAllBytes(pairedPath);
+            return lines.SequenceEqual(ReadTxtLines(DecodeText(bytes), out _, out _), StringComparer.Ordinal) ? bytes : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
+        {
+            return null;
+        }
     }
 
     private static string ExportText(TranslationEntry entry) => entry.HasTranslation || entry.Translation.Length > 0 ? entry.Translation : entry.Original;
