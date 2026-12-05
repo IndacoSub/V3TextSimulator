@@ -84,9 +84,9 @@ internal sealed partial class Operations
                 if (!TranslationReuse.IsUntranslated(entry)) continue;
                 var suggestions = TranslationReuse.FindSuggestions(memory, entry, language,
                     _catalog.ValidationTokens, excludedFile: openedDocument.FilePath);
+                if (suggestions.Count == 0) continue;
                 string? selected;
-                if (suggestions.Count == 0) selected = TranslationReuse.GetUnchangedCue(entry.Original);
-                else if (suggestions.Count == 1) selected = suggestions[0].Text;
+                if (suggestions.Count == 1) selected = suggestions[0].Text;
                 else
                 {
                     using var dialog = new SuggestionDialog(suggestions, requireSelection: true)
@@ -154,13 +154,7 @@ internal sealed partial class Operations
         {
             var suggestions = TranslationReuse.FindSuggestions(_memory, e, language,
                 _catalog.ValidationTokens, excludedFile: _document.FilePath);
-            var selected = suggestions.Count switch
-            {
-                0 => TranslationReuse.GetUnchangedCue(e.Original),
-                1 => suggestions[0].Text,
-                _ => null
-            };
-            if (selected is not null) { _document.UpdateTranslation(e, TranslationReuse.PrepareTranslation(selected)); changed++; }
+            if (suggestions.Count == 1) { _document.UpdateTranslation(e, TranslationReuse.PrepareTranslation(suggestions[0].Text)); changed++; }
             else if (suggestions.Count > 1) conflicts++;
         }
         _vertical?.SetDocument(_document, Current); SelectIndex(_index);

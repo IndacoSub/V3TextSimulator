@@ -82,9 +82,9 @@ Opening PO, VO or XLSX automatically searches the document's folder and subfolde
 
 Suggestions match the original and translation-language index, preferring the same speaker. A line break and its game-style `\n` encoding match across formats. Automatic reuse checks tags and protected placeholders before applying a candidate. A known `VAR_` token can express translated text even when the source has no such token. Bare glossary words, such as a name listed for insertion, are treated as prose. Manually reviewed suggestions can be accepted after a warning.
 
-**Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
+A populated PO `msgstr` can be reused even when it matches its `msgid`. An empty `msgstr` leaves the dialogue untranslated.
 
-When no usable donor exists, AutoTL keeps standalone ellipses and the system cue `*click...*` as written, including their original tags.
+**Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
 
 **Stop** also cancels indexing and retains the previous memory. Commands that change the document or its filename are disabled during indexing, while text editing remains available. Closing the editor cancels the scan before handling unsaved changes normally.
 

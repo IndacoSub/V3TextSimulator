@@ -105,19 +105,31 @@ internal static class AutoTlRegressionTests
             "An explicitly mapped word remains a protected token.");
     }
 
-    public static void RunUnchangedCues()
+    public static void RunIdenticalPoTranslation(string root)
     {
-        const string pause = "<CLT=cltMIND>...";
-        const string sound = "<CLT=cltSYSTEM>*click...*";
-        Check(TranslationReuse.GetUnchangedCue(pause) == pause, "An ellipsis can be kept with its original tag.");
-        Check(TranslationReuse.GetUnchangedCue("…") == "…", "A standalone typographic ellipsis can be kept.");
-        Check(TranslationReuse.GetUnchangedCue(sound) == sound, "The known system sound cue can be kept.");
-        Check(TranslationReuse.GetUnchangedCue("<CLT=cltSYSTEM>*click on the window...*") is null,
-            "The cue rule must not keep an untranslated instruction.");
-        Check(TranslationReuse.GetUnchangedCue("<CLT=cltMIND>*click...*") is null,
-            "The sound fallback is reserved for the system cue.");
-        Check(TranslationReuse.GetUnchangedCue("<CLT=cltMIND><NAME>...") is null,
-            "A placeholder followed by an ellipsis must still require a donor.");
+        var directory = Directory.CreateDirectory(Path.Combine(root, "autotl-identical-po")).FullName;
+        const string original = "<CLT=cltSYSTEM>*beep*";
+        const string blankOriginal = "A prompt without a reviewed translation";
+        var donor = Path.Combine(directory, "reviewed.po");
+        File.WriteAllText(donor, $"""
+            msgctxt "0010 | lab"
+            msgid "{original}"
+            msgstr "{original}"
+
+            msgctxt "0011 | lab"
+            msgid "{blankOriginal}"
+            msgstr ""
+            """);
+        var memory = TranslationMemory.Scan(directory);
+        var explicitMatch = TranslationReuse.FindSuggestions(memory, new TranslationEntry { Original = original }, 0, []);
+        Check(explicitMatch.Count == 1 && explicitMatch[0].SourceFile == donor && explicitMatch[0].Text == original,
+            "A populated PO msgstr may intentionally retain the original text.");
+        Check(TranslationReuse.FindSuggestions(memory,
+            new TranslationEntry { Original = blankOriginal }, 0, []).Count == 0,
+            "A blank PO msgstr cannot provide a translation.");
+        Check(TranslationReuse.FindSuggestions(memory,
+            new TranslationEntry { Original = original }, 0, [], excludedFile: donor).Count == 0,
+            "An identical translation must come from an eligible donor.");
     }
 
     public static void RunPairedTxt(string root)

@@ -11,18 +11,6 @@ public static class TranslationReuse
     public static bool SupportsAutomaticReuse(string? path) => Path.GetExtension(path ?? "").ToLowerInvariant()
         is ".po" or ".vo" or ".xlsx";
 
-    /// <summary>Keeps a known language-neutral cue when memory has no suitable translation.</summary>
-    public static string? GetUnchangedCue(string original)
-    {
-        var source = CandidateText(original);
-        if (!source.Contains("...", StringComparison.Ordinal) && !source.Contains('…')) return null;
-        var content = TranslationTools.PreviewText(source).Trim();
-        if (content is "..." or "…") return source;
-        if (source.StartsWith("<CLT=cltSYSTEM>", StringComparison.Ordinal)
-            && content.Equals("*click...*", StringComparison.OrdinalIgnoreCase)) return source;
-        return null;
-    }
-
     /// <summary>Keep all game controls. Only an earlier AutoTL marker and its provenance tail are removed.</summary>
     public static string CandidateText(string text)
     {
@@ -46,7 +34,7 @@ public static class TranslationReuse
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(variableTokens);
-        if (entry.Original.Length <= 1 || entry.Original.Contains("[EMPTY_LINE]", StringComparison.Ordinal)) return [];
+        if (string.IsNullOrWhiteSpace(entry.Original) || entry.Original.Contains("[EMPTY_LINE]", StringComparison.Ordinal)) return [];
         var tokens = variableTokens.ToArray();
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var excludedPath = excludedFile is null ? null : Path.GetFullPath(excludedFile);
@@ -58,8 +46,10 @@ public static class TranslationReuse
             {
                 if (excludedPath is not null && string.Equals(Path.GetFullPath(s.SourceFile), excludedPath, comparison)) return false;
                 var text = CleanCandidateText(s.Text);
+                // A PO donor is indexed from a populated msgstr, including intentionally identical translations.
+                var explicitPoTranslation = Path.GetExtension(s.SourceFile).Equals(".po", StringComparison.OrdinalIgnoreCase);
                 return !string.IsNullOrWhiteSpace(text) && !text.Contains("[EMPTY_LINE]", StringComparison.Ordinal)
-                    && !string.Equals(sourceWithEscapes, TranslationTools.EscapeLineBreaks(text), StringComparison.Ordinal)
+                    && (explicitPoTranslation || !string.Equals(sourceWithEscapes, TranslationTools.EscapeLineBreaks(text), StringComparison.Ordinal))
                     && (!requireCompatible || TranslationTools.Validate(source, text, tokens).Count == 0);
             })
             .Select(s => s with { Text = CleanCandidateText(s.Text) })
