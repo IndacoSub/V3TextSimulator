@@ -440,7 +440,7 @@ internal static class Program
         editor.Show();
         var save = Find<Button>(editor, "_saveButton");
         var status = Find<StatusStrip>(editor, "_statusStrip").Items["_status"]!;
-        await WaitFor(() => save.Enabled && status.Text.StartsWith("Memoria automatica:", StringComparison.Ordinal),
+        await WaitFor(() => save.Enabled && status.Text?.StartsWith("Memoria automatica:", StringComparison.Ordinal) == true,
             "Indexing untranslated PO occurrences");
         var suggest = editor.MainMenuStrip!.Items.OfType<ToolStripMenuItem>()
             .SelectMany(item => item.DropDownItems.OfType<ToolStripMenuItem>())
