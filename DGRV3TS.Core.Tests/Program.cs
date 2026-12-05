@@ -48,6 +48,9 @@ try
     Test("Recursive variables, nested MAKE calls, alternate values and expansion safety", () => VariableExpansionTests.Run(folder));
     Test("Escaped line breaks preserve and separate variable and MAKE tokens", () => VariableExpansionTests.RunEscapedLineBreaks(folder));
     Test("Dialogue exports preserve row counts and escape line breaks in every format", () => ExportLineBreakTests.Run(folder));
+    Test("Unchanged canonical PO, TXT, VO, JSON and STX saves are byte-identical", () => SaveRoundTripTests.CheckCanonicalFiles(folder));
+    Test("Wrapped PO saves to the expected single-line fields and is stable on the next save", () => SaveRoundTripTests.CheckWrappedPo(folder));
+    Test("Unchanged XLSX saves retain every package part payload", () => SaveRoundTripTests.CheckWorkbookParts(folder));
     Test("v25 PO context: arbitrary line IDs, origin, speaker, expression and voice at EOF", () =>
     {
         var path = Write("source.po", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\n#. context note\n#: chapter:9\nmsgctxt \"107 | c00_001 | C000_Saiha | anim005 | vic_Saiha_001\"\nmsgid \"\"\n\"Hello \\\"world\\\"\\n\"\n\"<NAME> \\\\ end\"\nmsgstr \"Ciao\"\n\nmsgctxt \"55555 | AI_intro | AI_Aiba | vic_Aiba_001\"\nmsgid \"Second\"\nmsgstr \"\"");
