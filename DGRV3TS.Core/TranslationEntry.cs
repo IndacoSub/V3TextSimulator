@@ -13,10 +13,10 @@ public sealed class TranslationEntry
     public string Translation { get; set; } = "";
     public bool HasTranslation { get; set; }
 
-    internal TranslationEntry WithNormalizedLineBreaks()
+    internal TranslationEntry ForProjectExport()
     {
         var original = GameTextEscapes.NormalizeLineBreaks(Original);
-        var translation = GameTextEscapes.NormalizeLineBreaks(Translation);
+        var translation = TranslationTools.PrepareTranslationForExport(Translation);
         if (original == Original && translation == Translation) return this;
 
         var copy = (TranslationEntry)MemberwiseClone();

@@ -28,7 +28,7 @@ internal sealed partial class Operations
     private Label _languageLabel;
     private Label _gameLabel;
     private RichTextBox _source;
-    private RichTextBox _translation;
+    private DialogueTranslationBox _translation;
     private Label _metadata;
     private Label _checks;
     private Label _variableNote;
@@ -149,7 +149,7 @@ internal sealed partial class Operations
         _languageLabel = new Label();
         _gameLabel = new Label();
         _source = new RichTextBox();
-        _translation = new RichTextBox();
+        _translation = new DialogueTranslationBox();
         _metadata = new Label();
         _checks = new Label();
         _variableNote = new Label();

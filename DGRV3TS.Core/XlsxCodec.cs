@@ -112,9 +112,8 @@ public sealed partial class TranslationDocument
         cell.Add(new XElement(Spreadsheet + "is", new XElement(Spreadsheet + "t", new XAttribute(XNamespace.Xml + "space", "preserve"), value)));
     }
 
-    private static void EscapeCellLineBreaks(XElement row, int column, int number, string text)
+    private static void NormalizeExistingCell(XElement row, int column, int number, string text, string value)
     {
-        var value = TranslationTools.EscapeLineBreaks(text);
         if (text == value) return;
         var reference = ColumnName(column) + number;
         var cell = row.Elements(Spreadsheet + "c").FirstOrDefault(c => (string?)c.Attribute("r") == reference);
@@ -155,13 +154,14 @@ public sealed partial class TranslationDocument
                     SetCell(row, 1, number, Entries[i].Id);
                     SetCell(row, 2, number, TranslationTools.EscapeLineBreaks(Entries[i].Original));
                 }
-                else EscapeCellLineBreaks(row, 2, number, originalCells[i][0]);
+                else NormalizeExistingCell(row, 2, number, originalCells[i][0], TranslationTools.EscapeLineBreaks(originalCells[i][0]));
                 for (var language = 0; language < languages[i].Count; language++)
                 {
                     var text = languages[i][language];
+                    var value = TranslationTools.EscapeLineBreaks(TranslationTools.TrimTrailingLineBreaks(text));
                     if (i < originalCells.Count && language + 1 < originalCells[i].Count && text == originalCells[i][language + 1])
-                        EscapeCellLineBreaks(row, language + 3, number, text);
-                    else SetCell(row, language + 3, number, TranslationTools.EscapeLineBreaks(text));
+                        NormalizeExistingCell(row, language + 3, number, text, value);
+                    else SetCell(row, language + 3, number, value);
                 }
             }
             if (workbookBytes is not null) archive.GetEntry(worksheetPath)?.Delete();

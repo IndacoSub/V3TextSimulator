@@ -14,6 +14,7 @@ public sealed partial class VariableCatalog
 {
     public static VariableCatalog Empty { get; } = new(null, [], []);
     public IReadOnlyList<VariableDefinition> Variables { get; }
+    public IReadOnlyList<string> ValidationTokens { get; }
     public IReadOnlyList<string> Warnings { get; }
     public string? FilePath { get; }
     private readonly Dictionary<char, VariableDefinition[]> candidates;
@@ -23,6 +24,7 @@ public sealed partial class VariableCatalog
     {
         FilePath = filePath;
         Variables = variables.AsReadOnly();
+        ValidationTokens = variables.Where(variable => !IsBareGlossaryWord(variable)).Select(variable => variable.Token).ToList().AsReadOnly();
         Warnings = warnings.AsReadOnly();
         byToken = variables.ToDictionary(v => v.Token, StringComparer.Ordinal);
         foreach (var row in variables)
@@ -32,6 +34,11 @@ public sealed partial class VariableCatalog
             .GroupBy(v => v.Token[0]).ToDictionary(g => g.Key,
             g => g.OrderByDescending(v => v.Token.Length).ToArray());
     }
+
+    // Bare words such as names with diacritics are included for easy insertion as prose.
+    private static bool IsBareGlossaryWord(VariableDefinition variable) =>
+        variable.Value == variable.Token && variable.AlternateValue is null && variable.Token.Any(char.IsLower)
+        && variable.Token.All(c => IsWord(c) && c != '_' && !char.IsDigit(c));
 
     public static VariableCatalog Load(string path)
     {

@@ -104,7 +104,8 @@ internal sealed class VerticalView : Form
         {
             if (!Clipboard.ContainsText()) return;
             // The owning editor performs the change and dirty tracking; this window never mutates the model.
-            TranslationPasted?.Invoke(entry, Clipboard.GetText().Replace("\r\n", "\n").Replace('\r', '\n'));
+            var text = TranslationTools.TrimTrailingLineBreaks(Clipboard.GetText());
+            if (text.Length != 0) TranslationPasted?.Invoke(entry, text);
         });
     }
 

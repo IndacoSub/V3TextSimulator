@@ -245,8 +245,8 @@ public sealed partial class TranslationDocument
 
     private byte[] WriteProject() => JsonSerializer.SerializeToUtf8Bytes(new Project
     {
-        Entries = Entries.Select(entry => entry.WithNormalizedLineBreaks()).ToList(),
-        Languages = languages.Select(row => row.Select(GameTextEscapes.NormalizeLineBreaks).ToList()).ToList(),
+        Entries = Entries.Select(entry => entry.ForProjectExport()).ToList(),
+        Languages = languages.Select(row => row.Select(TranslationTools.PrepareTranslationForExport).ToList()).ToList(),
         Translated = translated, SelectedLanguage = SelectedLanguage,
         LanguageCount = LanguageCount,
         SourceExtension = sourceExtension, SourceBytes = sourceBytes

@@ -21,7 +21,7 @@ public static class TranslationReuse
 
     public static string PrepareTranslation(string text)
     {
-        var body = CandidateText(text);
+        var body = CleanCandidateText(text);
         if (string.IsNullOrWhiteSpace(body) || body.Contains("[EMPTY_LINE]", StringComparison.Ordinal))
             throw new ArgumentException("Il suggerimento non contiene una traduzione utilizzabile.", nameof(text));
         return body + Marker;
@@ -39,18 +39,20 @@ public static class TranslationReuse
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var excludedPath = excludedFile is null ? null : Path.GetFullPath(excludedFile);
         var source = CandidateText(entry.Original);
-        var sourceWithEscapes = TranslationTools.EscapeLineBreaks(source);
+        var sourceWithEscapes = TranslationTools.EscapeLineBreaks(TranslationTools.TrimTrailingLineBreaks(source));
         // Filter before speaker preference and deduplication: unusable/current-file rows
         // must not hide a usable translation from another donor.
         return memory.Find(entry.Original, entry.Speaker, language, s =>
             {
                 if (excludedPath is not null && string.Equals(Path.GetFullPath(s.SourceFile), excludedPath, comparison)) return false;
-                var text = CandidateText(s.Text);
+                var text = CleanCandidateText(s.Text);
                 return !string.IsNullOrWhiteSpace(text) && !text.Contains("[EMPTY_LINE]", StringComparison.Ordinal)
                     && !string.Equals(sourceWithEscapes, TranslationTools.EscapeLineBreaks(text), StringComparison.Ordinal)
                     && (!requireCompatible || TranslationTools.Validate(source, text, tokens).Count == 0);
             })
-            .Select(s => s with { Text = CandidateText(s.Text) })
+            .Select(s => s with { Text = CleanCandidateText(s.Text) })
             .DistinctBy(s => TranslationTools.EscapeLineBreaks(s.Text), StringComparer.Ordinal).ToArray();
     }
+
+    private static string CleanCandidateText(string text) => TranslationTools.TrimTrailingLineBreaks(CandidateText(text));
 }

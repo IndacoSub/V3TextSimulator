@@ -106,6 +106,8 @@ public sealed partial class TranslationDocument
 
     private static string QuoteDialogue(string text) => Quote(GameTextEscapes.NormalizeLineBreaks(text));
 
+    private static string QuoteTranslation(string text) => Quote(TranslationTools.PrepareTranslationForExport(text));
+
     private static PoMetadata MetadataOf(TranslationEntry entry) => new(entry.Id, entry.Origin, entry.Speaker, entry.Expression, entry.Voice);
 
     private static string EntryContext(TranslationEntry entry, bool preserveContext = true)
@@ -133,7 +135,7 @@ public sealed partial class TranslationDocument
                 var lines = raw.Lines.ToList();
                 var replacements = new List<(int Start, int End, string Text)>
                 {
-                    (raw.Start, raw.End, "msgstr " + QuoteDialogue(entry.Translation)),
+                    (raw.Start, raw.End, "msgstr " + QuoteTranslation(entry.Translation)),
                     (raw.OriginalStart, raw.OriginalEnd, "msgid " + QuoteDialogue(entry.Original))
                 };
                 var metadataChanged = MetadataOf(entry) != raw.Metadata;
@@ -152,7 +154,7 @@ public sealed partial class TranslationDocument
                 }
                 blocks.Add(string.Join(newline, lines));
             }
-            else blocks.Add("msgctxt " + Quote(EntryContext(entry)) + newline + "msgid " + QuoteDialogue(entry.Original) + newline + "msgstr " + QuoteDialogue(entry.Translation));
+            else blocks.Add("msgctxt " + Quote(EntryContext(entry)) + newline + "msgid " + QuoteDialogue(entry.Original) + newline + "msgstr " + QuoteTranslation(entry.Translation));
         }
         return string.Join(newline + newline, blocks) + newline;
     }
@@ -176,5 +178,5 @@ public sealed partial class TranslationDocument
         return string.Join(newline, lines) + (txtFinalNewline ? newline : "");
     }
 
-    private static string ExportText(TranslationEntry entry) => entry.HasTranslation || entry.Translation.Length > 0 ? entry.Translation : entry.Original;
+    private static string ExportText(TranslationEntry entry) => TranslationTools.TrimTrailingLineBreaks(entry.DisplayText());
 }

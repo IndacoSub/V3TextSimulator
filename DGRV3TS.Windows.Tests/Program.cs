@@ -36,6 +36,7 @@ internal static class Program
                 {
                     CheckVariableOrder(editor, folder.FullName);
                     await CheckPreview(editor, folder.FullName);
+                    await CheckClipboardPaste(editor);
                     await CheckNavigation(editor);
                     await CheckAutomaticReuseOnOpen(folder.FullName);
                     exitCode = 0;
@@ -230,6 +231,30 @@ internal static class Program
         bitmap.Save(path, ImageFormat.Png);
     }
 
+    private static async Task CheckClipboardPaste(Operations editor)
+    {
+        var translation = Find<RichTextBox>(editor, "_translation");
+        var previous = translation.Text;
+        var clipboard = Clipboard.GetDataObject();
+        try
+        {
+            Clipboard.SetText("Testo sintetico\r\nSeconda riga\\n\r\n");
+            translation.SelectAll();
+            const uint paste = 0x0302;
+            if (!PostMessageW(translation.Handle, paste, 0, 0))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            await WaitFor(() => translation.Text.Replace("\r\n", "\n") == "Testo sintetico\nSeconda riga",
+                "Pasting preserves an internal line break and removes trailing ones");
+        }
+        finally
+        {
+            translation.Text = previous;
+            if (clipboard is null) Clipboard.Clear();
+            else Clipboard.SetDataObject(clipboard, true);
+        }
+        Console.WriteLine("PASS clipboard paste trims trailing dialogue breaks");
+    }
+
     private static async Task CheckNavigation(Operations editor)
     {
         foreach (var summary in editor.OwnedForms.OfType<VerticalView>()) summary.Hide();
@@ -263,8 +288,8 @@ internal static class Program
         var target = Path.Combine(folder, "working.po");
         var donor = Path.Combine(folder, "glossary-source.po");
         const string reviewed = "Testo approvato";
-        const string reused = "<CLT=cltSYSTEM>VAR_CLOCK_TOWER" + TranslationReuse.Marker;
-        File.WriteAllText(Path.Combine(folder, "vars_bak.txt"), "VAR_CLOCK_TOWER, Torre dell'orologio");
+        const string reused = "<CLT=cltSYSTEM>Vēn indica VAR_CLOCK_TOWER" + TranslationReuse.Marker;
+        File.WriteAllText(Path.Combine(folder, "vars_bak.txt"), "Vēn\nVAR_CLOCK_TOWER, Torre dell'orologio");
         File.WriteAllText(target, """
             msgctxt "0000 | station | Archivist"
             msgid "<CLT=cltSYSTEM>Where is the clock tower?"
@@ -277,7 +302,7 @@ internal static class Program
         File.WriteAllText(donor, """
             msgctxt "0010 | plaza | Archivist"
             msgid "<CLT=cltSYSTEM>Where is the clock tower?"
-            msgstr "<CLT=cltSYSTEM>VAR_CLOCK_TOWER"
+            msgstr "<CLT=cltSYSTEM>Vēn indica VAR_CLOCK_TOWER"
 
             msgctxt "0011 | plaza | Archivist"
             msgid "The bell is quiet."

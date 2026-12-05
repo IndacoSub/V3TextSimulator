@@ -57,7 +57,7 @@ internal sealed partial class Operations
     {
         if (Current is not { } entry) { _checks.Text = ""; _validationStatus.Text = ""; _validationStatus.ToolTipText = ""; return; }
         var issues = TranslationTools.Validate(TranslationReuse.CandidateText(entry.Original),
-            TranslationReuse.CandidateText(entry.Translation), _catalog.Variables.Select(v => v.Token));
+            TranslationReuse.CandidateText(entry.Translation), _catalog.ValidationTokens);
         _checks.Text = issues.Count == 0 ? $"{entry.Translation.EnumerateRunes().Count()} caratteri · nessuna differenza nei segnaposto" : string.Join("  ·  ", issues.Take(3).Select(i => i.Message));
         _validationStatus.Text = issues.Count == 0 ? "" : $"⚠ {issues.Count}";
         _validationStatus.ToolTipText = string.Join(Environment.NewLine, issues.Select(i => i.Message));
@@ -138,7 +138,7 @@ internal sealed partial class Operations
         StopAutoplay();
         if (Current is null) return;
         if (_translation.TextLength > 0 && MessageBox.Show(this, "Sostituire la traduzione con l'originale?", "Copia originale", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        _translation.SelectAll(); _translation.SelectedText = Current.Original;
+        _translation.SelectAll(); _translation.SelectedText = TranslationTools.TrimTrailingLineBreaks(Current.Original);
     }
 
     private void MarkEmpty()

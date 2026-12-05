@@ -80,7 +80,7 @@ Opening PO, VO or XLSX automatically searches the document's folder and subfolde
 
 **Index memory from folder** explicitly selects a different folder. Both paths recursively read PO/VO/XLSX/JSON translations and paired TXT exports without modifying their files. A TXT can supply missing translations when a PO with the same basename is beside it, the two files have the same number of dialogues and the PO has explicit sequential IDs starting at 0 or 1. The current PO can supply these originals for its TXT companion. Its own translations, build directories, game assets and symbolic links are excluded as donors.
 
-Suggestions match the original and translation-language index, preferring the same speaker. A line break and its game-style `\n` encoding match across formats. Automatic reuse checks tags and protected placeholders before applying a candidate. A known `VAR_` glossary token can express translated text even when the source has no such token. Manually reviewed suggestions can be accepted after a warning.
+Suggestions match the original and translation-language index, preferring the same speaker. A line break and its game-style `\n` encoding match across formats. Automatic reuse checks tags and protected placeholders before applying a candidate. A known `VAR_` token can express translated text even when the source has no such token. Bare glossary words, such as a name listed for insertion, are treated as prose. Manually reviewed suggestions can be accepted after a warning.
 
 **Suggestions** shows conflicting candidates and their source files. **Fill untranslated from memory** applies only unambiguous candidates and does not overwrite completed translations. Reused translations receive one `<SIGNAL_AutoTL>` marker: the preview hides the marker and provenance suffix and shows the reused text in pink, as in v25. This reuses existing local translations; it does not call an online machine-translation service or require API keys.
 
@@ -101,6 +101,8 @@ Suggestions match the original and translation-language index, preferring the sa
 TXT and STX store only final text: untranslated rows retain the source; intentionally empty rows are cleared. Keep a JSON project to preserve the original/translation comparison. Exporting originals produces a copy without changing the open document.
 
 Dialogue line breaks are serialized as `\n` in PO, VO and JSON. PO also writes each dialogue field on a single physical line. TXT, STX and XLSX store game-style `\n` inside dialogue values. Unedited spreadsheet formulas are preserved.
+
+Pasting and exporting a translation removes trailing line breaks, including game-style `\n`. Breaks inside the dialogue are preserved.
 
 PO-to-TXT conversion writes UTF-8 without a BOM, wraps dialogues in braces, and follows the PO's line endings and final newline. The export only uses the open document.
 

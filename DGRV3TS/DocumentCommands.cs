@@ -120,6 +120,7 @@ internal sealed partial class Operations
         if (d.ShowDialog(this) != DialogResult.OK) return;
         if (_document.FilePath is not null && Path.GetFullPath(d.FileName).Equals(Path.GetFullPath(_document.FilePath), StringComparison.OrdinalIgnoreCase))
         { MessageBox.Show(this, "Scegli un nome diverso dal documento aperto."); return; }
-        Safe(() => File.WriteAllLines(d.FileName, entries.Select(e => TranslationTools.EscapeLineBreaks(e.DisplayText(original))), new UTF8Encoding(false)));
+        Safe(() => File.WriteAllLines(d.FileName, entries.Select(e =>
+            TranslationTools.EscapeLineBreaks(TranslationTools.TrimTrailingLineBreaks(e.DisplayText(original)))), new UTF8Encoding(false)));
     }
 }

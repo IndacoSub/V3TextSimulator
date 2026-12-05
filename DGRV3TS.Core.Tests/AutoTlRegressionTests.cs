@@ -80,6 +80,31 @@ internal static class AutoTlRegressionTests
             "AutoTL must reuse an exact translation from another PO, without a TXT companion.");
     }
 
+    public static void RunDictionaryWords(string root)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(root, "autotl-dictionary-words")).FullName;
+        const string original = "<CLT=cltMIND>This is the lens shop.\nThere is nobody inside.";
+        const string translated = "<CLT=cltMIND>È il negozio di Vēn.\nNon c'è nessuno.";
+        var dictionary = Path.Combine(directory, "vars_bak.txt");
+        File.WriteAllText(dictionary, "// Invented names\nVēn\nVAR_LENS, lente\nLuma, lampada");
+        var tokens = VariableCatalog.Load(dictionary).ValidationTokens;
+        var index = 0;
+        foreach (var suffix in new[] { "", @"\n", @"\\n" })
+        {
+            File.WriteAllText(Path.Combine(directory, $"donor-{index++}.po"),
+                $"msgid \"{original.Replace("\n", "\\n")}\"\nmsgstr \"{translated.Replace("\n", "\\n")}{suffix}\"\n");
+        }
+
+        var memory = TranslationMemory.Scan(directory);
+        var suggestions = TranslationReuse.FindSuggestions(memory, new TranslationEntry { Original = original }, 0, tokens);
+        Check(suggestions.Count == 1 && suggestions[0].Text == translated,
+            "A glossary name is prose and equivalent translations with trailing breaks must agree.");
+        Check(TranslationTools.Validate("<CLT=cltMIND>Vēn brings VAR_LENS.", "Vēn porta un oggetto.", tokens).Count == 2,
+            "A glossary name must not hide missing tags or real placeholder variables.");
+        Check(TranslationTools.Validate("Luma", "lampada", tokens).Count == 1,
+            "An explicitly mapped word remains a protected token.");
+    }
+
     public static void RunPairedTxt(string root)
     {
         var directory = Path.Combine(root, "autotl-paired-exports");
@@ -99,7 +124,7 @@ internal static class AutoTlRegressionTests
             msgstr "Versione approvata"
 
             msgctxt "0002 | chapter | Guide"
-            msgid "Unchanged\nacross two lines"
+            msgid "Unchanged\nacross two lines\n"
             msgstr ""
             """);
         File.WriteAllLines(export, ["{", translated, "Vecchia versione", @"Unchanged\nacross two lines", "}"]);
@@ -130,8 +155,8 @@ internal static class AutoTlRegressionTests
             "Reusing an exported line must keep its raw variable and attach the AutoTL marker.");
         Check(memory.Find("Reviewed source").Single().Text == "Versione approvata",
             "An existing PO translation must take precedence over a stale TXT export.");
-        Check(memory.Find("Unchanged\nacross two lines").Count == 0,
-            "An original fallback from a TXT export must stay unindexed, including escaped line breaks.");
+        Check(memory.Find("Unchanged\nacross two lines\n").Count == 0,
+            "An original fallback must stay unindexed after escaping internal breaks and trimming trailing breaks.");
         Check(memory.Find("Incorrect line count").Count == 0 && memory.Find("Incorrect ID").Count == 0
             && memory.Find("Missing explicit ID").Count == 0 && memory.Warnings.Count == 3,
             "An unaligned or unnumbered pair must be ignored and reported.");

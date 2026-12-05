@@ -40,7 +40,7 @@ internal static class GameTextEscapes
         return NormalizeLineBreaks(result.ToString());
     }
 
-    private static int ReadEscape(ReadOnlySpan<char> text, out char value)
+    public static int ReadEscape(ReadOnlySpan<char> text, out char value)
     {
         value = default;
         if (text.Length < 2 || text[0] != '\\') return 0;

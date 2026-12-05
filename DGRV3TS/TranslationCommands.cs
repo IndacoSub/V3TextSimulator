@@ -83,7 +83,7 @@ internal sealed partial class Operations
                 if (!_reuseOnOpen || openedDocument.SelectedLanguage != language) break;
                 if (!TranslationReuse.IsUntranslated(entry)) continue;
                 var suggestions = TranslationReuse.FindSuggestions(memory, entry, language,
-                    _catalog.Variables.Select(v => v.Token), excludedFile: openedDocument.FilePath);
+                    _catalog.ValidationTokens, excludedFile: openedDocument.FilePath);
                 if (suggestions.Count == 0) continue;
                 string? selected;
                 if (suggestions.Count == 1) selected = suggestions[0].Text;
@@ -124,13 +124,13 @@ internal sealed partial class Operations
         if (_memory is null && !await ScanMemoryAsync()) return;
         if (_memory is null || !ReferenceEquals(document, _document) || language != document.SelectedLanguage) return;
         var suggestions = TranslationReuse.FindSuggestions(_memory, entry, language,
-            _catalog.Variables.Select(v => v.Token), requireCompatible: false, excludedFile: _document.FilePath);
+            _catalog.ValidationTokens, requireCompatible: false, excludedFile: _document.FilePath);
         if (suggestions.Count == 0) { _status.Text = "Nessuna traduzione esistente per questo originale."; return; }
         using var d = new SuggestionDialog(suggestions)
         { Text = $"Suggerimenti · battuta {entry.Id} · {entry.Speaker}" };
         if (d.ShowDialog(this) == DialogResult.OK && d.SelectedText is not null && _document.Entries.Contains(entry))
         {
-            var issues = TranslationTools.Validate(TranslationReuse.CandidateText(entry.Original), d.SelectedText, _catalog.Variables.Select(v => v.Token));
+            var issues = TranslationTools.Validate(TranslationReuse.CandidateText(entry.Original), d.SelectedText, _catalog.ValidationTokens);
             if (issues.Count > 0 && MessageBox.Show(this,
                 string.Join("\n", issues.Select(issue => issue.Message)) + "\n\nUsare comunque questo suggerimento?",
                 "Segnaposto da controllare", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
@@ -152,7 +152,7 @@ internal sealed partial class Operations
         foreach (var e in _document.Entries.Where(e => !IsTranslated(e)))
         {
             var suggestions = TranslationReuse.FindSuggestions(_memory, e, language,
-                _catalog.Variables.Select(v => v.Token), excludedFile: _document.FilePath);
+                _catalog.ValidationTokens, excludedFile: _document.FilePath);
             if (suggestions.Count == 1) { _document.UpdateTranslation(e, TranslationReuse.PrepareTranslation(suggestions[0].Text)); changed++; }
             else if (suggestions.Count > 1) conflicts++;
         }

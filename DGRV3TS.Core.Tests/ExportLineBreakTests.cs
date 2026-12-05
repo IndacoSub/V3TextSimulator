@@ -73,6 +73,30 @@ internal static class ExportLineBreakTests
         CheckReuseAcrossFormats(folder);
     }
 
+    public static void CheckTrailingBreaks(string root)
+    {
+        var document = TranslationDocument.Create();
+        const string original = "Source dialogue\n";
+        const string edited = "Prima\r\nSeconda\\nTerza\r\n\\r\\n\\n";
+        const string clean = "Prima\nSeconda\\nTerza";
+        document.AddEntry(original);
+        document.UpdateTranslation(document.Entries[0], edited);
+        foreach (var extension in new[] { ".po", ".vo", ".json", ".xlsx", ".stx", ".txt" })
+        {
+            var path = Path.Combine(root, "trailing-line-breaks" + extension);
+            document.Save(path);
+            var added = TranslationDocument.Load(path).Entries.Single();
+            var value = extension is ".stx" or ".txt" ? added.Original : added.Translation;
+            Equal(extension is ".stx" or ".txt" or ".xlsx" ? @"Prima\nSeconda\nTerza" : clean, value, extension);
+            Equal(edited, document.Entries[0].Translation, "editor text after writing");
+            if (extension == ".po") Equal(original, added.Original, "original PO lookup key");
+        }
+
+        Equal(@"Segno letterale \\n", TranslationTools.TrimTrailingLineBreaks(@"Segno letterale \\n" + "\r\n"), "literal backslash and n");
+        Equal(@"Barra\\", TranslationTools.TrimTrailingLineBreaks(@"Barra\\\n"), "backslash before an escaped break");
+        Equal("Testo" + TranslationReuse.Marker, TranslationReuse.PrepareTranslation("Testo\\n\r\n"), "AutoTL marker after trimming");
+    }
+
     private static void CheckReuseAcrossFormats(string folder)
     {
         var donors = Directory.CreateDirectory(Path.Combine(folder, "spreadsheet-donors")).FullName;

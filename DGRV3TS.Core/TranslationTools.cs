@@ -74,6 +74,30 @@ public static class TranslationTools
         return GameTextEscapes.Expand(PreviewControls.Replace(text, ""));
     }
 
+    /// <summary>Removes physical and game-style line breaks at the end of dialogue text.</summary>
+    public static string TrimTrailingLineBreaks(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length == 0 || text[^1] is not ('n' or '\r' or '\n')) return text;
+
+        var end = 0;
+        for (var index = 0; index < text.Length;)
+        {
+            var length = GameTextEscapes.ReadEscape(text.AsSpan(index), out var value);
+            if (length == 0)
+            {
+                length = 1;
+                value = text[index];
+            }
+            index += length;
+            if (value is not ('\r' or '\n')) end = index;
+        }
+        return end == text.Length ? text : text[..end];
+    }
+
+    internal static string PrepareTranslationForExport(string text) =>
+        GameTextEscapes.NormalizeLineBreaks(TrimTrailingLineBreaks(text));
+
     /// <summary>Encodes dialogue line breaks for formats that store game text directly.</summary>
     public static string EscapeLineBreaks(string text)
     {

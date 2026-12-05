@@ -151,10 +151,11 @@ public sealed class TranslationMemory
                     var entry = po.Entries[index];
                     if (!TranslationReuse.IsUntranslated(entry)) continue;
                     var text = export.Entries[index].Original;
-                    var body = TranslationReuse.CandidateText(text);
+                    var body = TranslationTools.TrimTrailingLineBreaks(TranslationReuse.CandidateText(text));
+                    var original = TranslationTools.TrimTrailingLineBreaks(entry.Original);
                     // Legacy exports did not protect a backslash immediately before a line break.
-                    if (body == TranslationTools.EscapeLineBreaks(entry.Original)
-                        || body == GameTextEscapes.NormalizeLineBreaks(entry.Original).Replace("\n", "\\n")) continue;
+                    if (body == TranslationTools.EscapeLineBreaks(original)
+                        || body == GameTextEscapes.NormalizeLineBreaks(original).Replace("\n", "\\n")) continue;
                     AddCandidate(entry, text, path, 0);
                 }
             }

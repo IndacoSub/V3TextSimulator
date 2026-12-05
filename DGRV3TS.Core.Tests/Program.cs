@@ -41,6 +41,7 @@ try
     Test("v25 automatic translation reuse and marker safety", () => TranslationReuseTests.Run(folder));
     Test("AutoTL donor filtering, speaker fallback and whole-token case variants", () => AutoTlRegressionTests.Run(folder));
     Test("AutoTL reuses PO-only translations containing a dictionary variable", () => AutoTlRegressionTests.RunPoOnly(folder));
+    Test("AutoTL accepts bare glossary names and ignores trailing breaks when comparing candidates", () => AutoTlRegressionTests.RunDictionaryWords(folder));
     Test("AutoTL pairs aligned TXT exports with PO originals and accepts new glossary tokens", () => AutoTlRegressionTests.RunPairedTxt(folder));
     Test("AutoTL deduplicates reviewed candidates and retains actual conflicts", () => AutoTlWorkflowTests.CheckConflicts(folder));
     Test("AutoTL rejects reordered PO/TXT pairs with equal row counts", () => AutoTlWorkflowTests.CheckPairedFiles(folder));
@@ -48,6 +49,7 @@ try
     Test("Recursive variables, nested MAKE calls, alternate values and expansion safety", () => VariableExpansionTests.Run(folder));
     Test("Escaped line breaks preserve and separate variable and MAKE tokens", () => VariableExpansionTests.RunEscapedLineBreaks(folder));
     Test("Dialogue exports preserve row counts and escape line breaks in every format", () => ExportLineBreakTests.Run(folder));
+    Test("Exports trim final physical and escaped line breaks and preserve internal breaks", () => ExportLineBreakTests.CheckTrailingBreaks(folder));
     Test("Unchanged canonical PO, TXT, VO, JSON and STX saves are byte-identical", () => SaveRoundTripTests.CheckCanonicalFiles(folder));
     Test("Wrapped PO saves to the expected single-line fields and is stable on the next save", () => SaveRoundTripTests.CheckWrappedPo(folder));
     Test("Unchanged XLSX saves retain every package part payload", () => SaveRoundTripTests.CheckWorkbookParts(folder));
@@ -154,7 +156,7 @@ try
     Test("VO quote codec roundtrips slashes, quotes, literal escapes and long originals", () =>
     {
         var doc = TranslationDocument.Create(); doc.AddEntry(@"C:\folder\new literal \n ""quotes""");
-        doc.UpdateTranslation(doc.Entries[0], "Ciao\n\"mondo\" \\n"); doc.Save(PathOf("slashes.vo"));
+        doc.UpdateTranslation(doc.Entries[0], "Ciao\n\"mondo\" \\n e saluti"); doc.Save(PathOf("slashes.vo"));
         var read = TranslationDocument.Load(PathOf("slashes.vo")); Equal(doc.Entries[0].Original, read.Entries[0].Original); Equal(doc.Entries[0].Translation, read.Entries[0].Translation);
     });
     Test("v25 XLSX OFFSET/ORIGINAL/translation columns and unrelated zip metadata", () =>
