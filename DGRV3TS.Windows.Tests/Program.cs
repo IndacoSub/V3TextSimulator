@@ -41,6 +41,7 @@ internal static class Program
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: false);
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: true);
                     await CheckPoLineBreaksOnSave(folder.FullName);
+                    await CheckEmptySuggestions(folder.FullName);
                     exitCode = 0;
                 }
                 catch (Exception error)
@@ -413,6 +414,72 @@ internal static class Program
         }
     }
 
+    private static async Task CheckEmptySuggestions(string fixture)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(fixture, "missing-suggestions")).FullName;
+        var target = Path.Combine(folder, "working.po");
+        File.WriteAllText(target, """
+            msgctxt "0000 | workshop | Guide"
+            msgid "<CLT=cltMIND>..."
+            msgstr ""
+
+            msgctxt "0001 | workshop | Guide"
+            msgid "Open the cabinet."
+            msgstr ""
+            """);
+        var rows = Enumerable.Range(0, 10).Select(index => $"""
+            msgctxt "{index:0000} | donor | Archivist"
+            msgid "<CLT=cltMIND>..."
+            msgstr ""
+            """);
+        var source = string.Join("\n\n", rows);
+        File.WriteAllText(Path.Combine(folder, "one.po"), source);
+        File.WriteAllText(Path.Combine(folder, "two.po"), source);
+
+        using var editor = new Operations(target);
+        editor.Show();
+        var save = Find<Button>(editor, "_saveButton");
+        await WaitFor(() => save.Enabled, "Indexing untranslated PO occurrences");
+        var suggest = editor.MainMenuStrip!.Items.OfType<ToolStripMenuItem>()
+            .SelectMany(item => item.DropDownItems.OfType<ToolStripMenuItem>())
+            .Single(item => item.Name == "_suggestItem");
+
+        await CheckMessage("L'originale compare 20 volte nei file consultati. Tutte le occorrenze sono ancora da tradurre.");
+        Find<Button>(editor, "_nextButton").PerformClick();
+        await CheckMessage("Nessun suggerimento disponibile per questa battuta.");
+        Console.WriteLine("PASS the Suggestions menu reports untranslated occurrences and missing suggestions in a dialog");
+
+        async Task CheckMessage(string expected)
+        {
+            var observed = VerifyAndClose();
+            suggest.PerformClick();
+            await observed;
+
+            async Task VerifyAndClose()
+            {
+                nint dialog = 0;
+                await WaitFor(() =>
+                {
+                    const uint owner = 4;
+                    while ((dialog = FindWindowExW(0, dialog, "#32770", null)) != 0)
+                        if (GetWindow(dialog, owner) == editor.Handle) return true;
+                    return false;
+                }, "Suggestions information dialog");
+                try
+                {
+                    if (FindWindowExW(dialog, 0, "Static", expected) == 0)
+                        throw new InvalidOperationException($"Missing Suggestions message [{expected}].");
+                }
+                finally
+                {
+                    const uint close = 0x0010;
+                    if (!PostMessageW(dialog, close, 0, 0))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+            }
+        }
+    }
+
     private static async Task ClickWithMouse(Button button, int count)
     {
         var delivered = 0;
@@ -463,4 +530,10 @@ internal static class Program
     [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PostMessageW(nint window, uint message, nuint wParam, nint lParam);
+
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern nint FindWindowExW(nint parent, nint previous, string className, string? windowName);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetWindow(nint window, uint command);
 }

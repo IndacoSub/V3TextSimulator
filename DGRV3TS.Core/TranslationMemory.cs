@@ -6,12 +6,15 @@ namespace DGRV3TS.Core;
 public sealed record TranslationSuggestion(string Text, string SourceFile, string Speaker);
 
 /// <summary>
-/// Indexes completed translations in local files. No network translation is performed and
-/// source documents are never changed while scanning. Suggestions match the original text
+/// Indexes original occurrences and completed translations in local files. Source documents
+/// are never changed while scanning. Suggestions match the original text
 /// with equivalent line break encodings.
 /// </summary>
 public sealed class TranslationMemory
 {
+    private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private static readonly HashSet<string> Formats = new(StringComparer.OrdinalIgnoreCase)
     {
         ".po", ".vo", ".xlsx", ".json"
@@ -23,14 +26,17 @@ public sealed class TranslationMemory
     };
 
     private readonly Dictionary<(string Original, int Language), List<TranslationSuggestion>> suggestions;
+    private readonly Dictionary<(string Original, int Language), List<(string SourceFile, bool Untranslated)>> occurrences;
 
     public IReadOnlyList<string> Warnings { get; }
 
     private TranslationMemory(
         Dictionary<(string Original, int Language), List<TranslationSuggestion>> suggestions,
+        Dictionary<(string Original, int Language), List<(string SourceFile, bool Untranslated)>> occurrences,
         List<string> warnings)
     {
         this.suggestions = suggestions;
+        this.occurrences = occurrences;
         Warnings = warnings.AsReadOnly();
     }
 
@@ -46,10 +52,10 @@ public sealed class TranslationMemory
         cancellationToken.ThrowIfCancellationRequested();
         directory = Path.GetFullPath(directory);
         if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("La cartella della memoria di traduzione non esiste.");
-        var excludedPath = string.IsNullOrWhiteSpace(excludedFile) ? null : Path.GetFullPath(excludedFile);
-        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var excludedPath = FullPathOrNull(excludedFile);
         var warnings = new List<string>();
         var entries = new Dictionary<(string Original, int Language), List<TranslationSuggestion>>();
+        var occurrences = new Dictionary<(string Original, int Language), List<(string SourceFile, bool Untranslated)>>();
         var pending = new Stack<string>();
         pending.Push(directory);
 
@@ -69,9 +75,9 @@ public sealed class TranslationMemory
             }
 
             var textExports = paths.Where(path => Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase))
-                .GroupBy(path => Path.GetFileNameWithoutExtension(path), comparer)
+                .GroupBy(path => Path.GetFileNameWithoutExtension(path), PathComparer)
                 .Where(group => group.Count() == 1)
-                .ToDictionary(group => group.Key, group => group.Single(), comparer);
+                .ToDictionary(group => group.Key, group => group.Single(), PathComparer);
 
             foreach (var path in paths)
             {
@@ -88,11 +94,11 @@ public sealed class TranslationMemory
                     }
                     var extension = Path.GetExtension(path);
                     if (!Formats.Contains(extension)) continue;
-                    var isCurrent = comparer.Equals(path, excludedPath);
+                    var isCurrent = PathComparer.Equals(path, excludedPath);
                     string? textExport = null;
                     if (extension.Equals(".po", StringComparison.OrdinalIgnoreCase))
                         textExports.TryGetValue(Path.GetFileNameWithoutExtension(path), out textExport);
-                    if (comparer.Equals(textExport, excludedPath)) textExport = null;
+                    if (PathComparer.Equals(textExport, excludedPath)) textExport = null;
                     if (isCurrent && textExport is null) continue;
 
                     cancellationToken.ThrowIfCancellationRequested();
@@ -106,7 +112,11 @@ public sealed class TranslationMemory
                             foreach (var entry in document.Entries)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
-                                AddCandidate(entry, entry.Translation, path, language);
+                                if (string.IsNullOrWhiteSpace(entry.Original)) continue;
+                                var key = OriginalKey(entry.Original, language);
+                                if (!occurrences.TryGetValue(key, out var matches)) occurrences[key] = matches = new(1);
+                                matches.Add((path, TranslationReuse.IsUntranslated(entry)));
+                                AddCandidate(key, entry.Translation, entry.Speaker, path);
                             }
                         }
                     }
@@ -120,17 +130,16 @@ public sealed class TranslationMemory
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return new TranslationMemory(entries, warnings);
+        return new TranslationMemory(entries, occurrences, warnings);
 
-        void AddCandidate(TranslationEntry entry, string translation, string path, int language)
+        void AddCandidate((string Original, int Language) key, string translation, string speaker, string path)
         {
-            if (string.IsNullOrWhiteSpace(entry.Original) || string.IsNullOrWhiteSpace(translation)) return;
-            var key = (TranslationTools.EscapeLineBreaks(entry.Original), language);
+            if (string.IsNullOrWhiteSpace(translation)) return;
             if (!entries.TryGetValue(key, out var candidates)) entries[key] = candidates = new();
             // Keep donor identities until exclusions and speaker preference are applied.
             if (candidates.Any(candidate => candidate.Text == translation
-                && candidate.Speaker == entry.Speaker && comparer.Equals(candidate.SourceFile, path))) return;
-            candidates.Add(new TranslationSuggestion(translation, path, entry.Speaker));
+                && candidate.Speaker == speaker && PathComparer.Equals(candidate.SourceFile, path))) return;
+            candidates.Add(new TranslationSuggestion(translation, path, speaker));
         }
 
         void IndexTextExport(TranslationDocument po, string path)
@@ -149,14 +158,14 @@ public sealed class TranslationMemory
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var entry = po.Entries[index];
-                    if (!TranslationReuse.IsUntranslated(entry)) continue;
+                    if (string.IsNullOrWhiteSpace(entry.Original) || !TranslationReuse.IsUntranslated(entry)) continue;
                     var text = export.Entries[index].Original;
                     var body = TranslationTools.TrimTrailingLineBreaks(TranslationReuse.CandidateText(text));
                     var original = TranslationTools.TrimTrailingLineBreaks(entry.Original);
                     // Legacy exports did not protect a backslash immediately before a line break.
                     if (body == TranslationTools.EscapeLineBreaks(original)
                         || body == GameTextEscapes.NormalizeLineBreaks(original).Replace("\n", "\\n")) continue;
-                    AddCandidate(entry, text, path, 0);
+                    AddCandidate(OriginalKey(entry.Original, 0), text, entry.Speaker, path);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
@@ -182,6 +191,23 @@ public sealed class TranslationMemory
         return entries.Count > 0;
     }
 
+    /// <summary>Counts matching rows in scanned documents for the selected language.</summary>
+    public (int Total, int Untranslated) CountOccurrences(string original, int language = 0, string? excludedFile = null)
+    {
+        if (language < 0) throw new ArgumentOutOfRangeException(nameof(language));
+        if (!occurrences.TryGetValue(OriginalKey(original, language), out var matches)) return (0, 0);
+
+        var excludedPath = FullPathOrNull(excludedFile);
+        int total = 0, untranslated = 0;
+        foreach (var match in matches)
+        {
+            if (PathComparer.Equals(match.SourceFile, excludedPath)) continue;
+            total++;
+            if (match.Untranslated) untranslated++;
+        }
+        return (total, untranslated);
+    }
+
     /// <summary>
     /// Returns all distinct translations for this exact original and language. When possible,
     /// the same speaker takes precedence. Multiple different texts remain explicit choices.
@@ -195,7 +221,7 @@ public sealed class TranslationMemory
         ArgumentNullException.ThrowIfNull(original);
         ArgumentNullException.ThrowIfNull(speaker);
         if (language < 0) throw new ArgumentOutOfRangeException(nameof(language));
-        if (!suggestions.TryGetValue((TranslationTools.EscapeLineBreaks(original), language), out var candidates))
+        if (!suggestions.TryGetValue(OriginalKey(original, language), out var candidates))
             return Array.Empty<TranslationSuggestion>();
         IEnumerable<TranslationSuggestion> matches = candidates.Where(eligible).ToArray();
         if (speaker.Length != 0)
@@ -206,4 +232,9 @@ public sealed class TranslationMemory
         return matches.OrderBy(candidate => candidate.SourceFile, StringComparer.Ordinal)
             .DistinctBy(candidate => candidate.Text, StringComparer.Ordinal).ToArray();
     }
+
+    private static (string Original, int Language) OriginalKey(string original, int language) =>
+        (TranslationTools.EscapeLineBreaks(original), language);
+
+    private static string? FullPathOrNull(string? path) => string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path);
 }

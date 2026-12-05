@@ -72,6 +72,12 @@ internal static class TranslationMemoryTests
         Equal(0, memory.Find("Ignored").Count, "Build, repository and media directories must be skipped.");
         Equal(0, memory.Find("Empty translation").Count, "Untranslated entries must not become suggestions.");
         Equal(0, memory.Find("").Count, "Header or empty originals must not become suggestions.");
+        Equal((1, 1), memory.CountOccurrences("Empty translation"), "Record originals with missing translations.");
+        Equal((0, 0), memory.CountOccurrences("Unknown original"), "Distinguish a missing original from an untranslated occurrence.");
+        Equal((4, 0), memory.CountOccurrences("Hello"), "Count every row including repeated translations in a file.");
+        Equal((4, 2), memory.CountOccurrences("Hello", language: 1), "Count untranslated occurrences per language.");
+        Equal((3, 2), memory.CountOccurrences("Hello", language: 1, excludedFile: first), "Apply the current-file exclusion to the count.");
+        Equal((0, 0), memory.CountOccurrences("Excluded"), "Do not count files excluded at scan time.");
         if (!originalBytes.AsSpan().SequenceEqual(File.ReadAllBytes(first))) throw new Exception("Scanning changed a source file.");
         if (memory.Find("Hello", "HERO").Any(suggestion => !Path.IsPathRooted(suggestion.SourceFile)))
             throw new Exception("Suggestion sources must be identifiable absolute paths.");

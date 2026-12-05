@@ -125,8 +125,20 @@ internal sealed partial class Operations
         if (_memory is null && !await ScanMemoryAsync()) return;
         if (_memory is null || !ReferenceEquals(document, _document) || language != document.SelectedLanguage) return;
         var suggestions = TranslationReuse.FindSuggestions(_memory, entry, language,
-            _catalog.ValidationTokens, requireCompatible: false, excludedFile: _document.FilePath);
-        if (suggestions.Count == 0) { _status.Text = "Nessuna traduzione esistente per questo originale."; return; }
+            _catalog.ValidationTokens, requireCompatible: false, excludedFile: document.FilePath);
+        if (suggestions.Count == 0)
+        {
+            var occurrences = _memory.CountOccurrences(entry.Original, language, excludedFile: document.FilePath);
+            var message = occurrences switch
+            {
+                (1, 1) => "L'originale compare una volta nei file consultati. La traduzione è ancora vuota.",
+                (var total, var untranslated) when total > 1 && total == untranslated =>
+                    $"L'originale compare {total} volte nei file consultati. Tutte le occorrenze sono ancora da tradurre.",
+                _ => "Nessun suggerimento disponibile per questa battuta."
+            };
+            MessageBox.Show(this, message, "Suggerimenti per questa battuta", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         using var d = new SuggestionDialog(suggestions)
         { Text = $"Suggerimenti · battuta {entry.Id} · {entry.Speaker}" };
         if (d.ShowDialog(this) == DialogResult.OK && d.SelectedText is not null && _document.Entries.Contains(entry))
