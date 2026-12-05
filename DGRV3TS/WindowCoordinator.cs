@@ -31,7 +31,7 @@ internal sealed partial class Operations
     {
         if (_preview is null || _preview.IsDisposed)
         {
-            _preview = new DialoguePreviewWindow();
+            _preview = new DialoguePreviewWindow(GetPreviewText);
             _preview.FormClosed += (_, _) => _preview = null;
             _preview.GameChanged += game => _game.SelectedIndex = game == "AI" ? 1 : 0;
             _preview.AssetRootChanged += root =>
@@ -49,14 +49,26 @@ internal sealed partial class Operations
         _preview.Activate();
     }
 
-    private void UpdatePreview()
+    private void RefreshPreview()
     {
-        if (_preview is null || _preview.IsDisposed) return;
+        if (_preview is null || _preview.IsDisposed) ShowPreview();
+        _preview?.Render();
+    }
+
+    private (string Text, bool SourceLanguage) GetPreviewText()
+    {
         var entry = Current;
         var text = entry?.DisplayText(_previewOriginal.Checked) ?? "";
         var sourceLanguage = text.Length >= 5 && text == entry?.Original;
         if (_resolve.Checked) text = _catalog.Resolve(text, _alternate.Checked);
-        _preview.SetDialogue(text, entry?.Speaker ?? "", entry?.Expression ?? "", entry?.Voice ?? "", entry?.Origin ?? "", entry?.Original ?? "", sourceLanguage);
+        return (text, sourceLanguage);
+    }
+
+    private void UpdatePreview()
+    {
+        if (_preview is null || _preview.IsDisposed) return;
+        var entry = Current;
+        _preview.SetDialogue(entry?.Speaker ?? "", entry?.Expression ?? "", entry?.Voice ?? "", entry?.Origin ?? "");
     }
 
     private void ChooseAssetRoot()

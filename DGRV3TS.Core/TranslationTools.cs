@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DGRV3TS.Core;
@@ -33,6 +32,7 @@ public static class TranslationTools
 
     private static Dictionary<string, int> Count(string text, string[] variables)
     {
+        text = GameTextEscapes.MaskLineBreaks(text);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         var occupied = new bool[text.Length];
         var matches = Tokens.Matches(text).Cast<Match>().ToArray();
@@ -64,20 +64,6 @@ public static class TranslationTools
     public static string PreviewText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        text = PreviewControls.Replace(text, "");
-        var result = new StringBuilder(text.Length);
-        for (var index = 0; index < text.Length; index++)
-        {
-            if (text[index] == '\\' && index + 1 < text.Length)
-            {
-                if (text[index + 1] == '\\') { result.Append('\\'); index++; continue; }
-                if (text[index + 1] == 'n') { result.Append('\n'); index++; continue; }
-                if (text[index + 1] == '"') { result.Append('"'); index++; continue; }
-                if (text[index + 1] == 'r' && index + 3 < text.Length && text[index + 2] == '\\' && text[index + 3] == 'n')
-                { result.Append('\n'); index += 3; continue; }
-            }
-            result.Append(text[index]);
-        }
-        return result.ToString().Replace("\r\n", "\n").Replace('\r', '\n');
+        return GameTextEscapes.Expand(PreviewControls.Replace(text, ""));
     }
 }

@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DGRV3TS.Core;
@@ -20,7 +19,7 @@ public static class PreviewTextRules
             var lastTag = text.LastIndexOf('>');
             if (lastTag > 0) text = text[(lastTag + 1)..];
         }
-        return new PreviewContent(ExpandEscapes(text), automatic);
+        return new PreviewContent(GameTextEscapes.Expand(text), automatic);
     }
 
     public static string Speech(string text)
@@ -50,22 +49,4 @@ public static class PreviewTextRules
         "<CLT=size6>" => baseline + 6,
         _ => baseline
     };
-
-    private static string ExpandEscapes(string text)
-    {
-        var result = new StringBuilder(text.Length);
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '\\' && i + 1 < text.Length)
-            {
-                if (text[i + 1] == '\\') { result.Append('\\'); i++; continue; }
-                if (text[i + 1] == 'n') { result.Append('\n'); i++; continue; }
-                if (text[i + 1] == '"') { result.Append('"'); i++; continue; }
-                if (text[i + 1] == 'r' && i + 3 < text.Length && text[i + 2] == '\\' && text[i + 3] == 'n')
-                { result.Append('\n'); i += 3; continue; }
-            }
-            result.Append(text[i]);
-        }
-        return result.ToString().Replace("\r\n", "\n").Replace('\r', '\n');
-    }
 }

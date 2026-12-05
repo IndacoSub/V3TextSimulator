@@ -3,14 +3,14 @@
 This checklist describes checks to perform on Windows. The Linux test runner verifies formats and logic; it does not execute the native interface or audio checks below.
 
 1. Run `dotnet run --project DGRV3TS -- examples/dialoghi.po`. The main editor must provide textboxes and variables; a separate vertical window must show three cards with original and translation together. Expand the simple view to access the source textbox.
-2. Select a card and translate in the main window. The card must update without losing scroll position; edits must survive dialogue and language changes.
+2. Select a card and translate in the main window. The card must update after a brief typing pause without losing scroll position. Switch dialogue immediately after an edit and confirm the previous card updates and the edit is retained.
 3. Copy the original, copy the translation and paste from an unselected card's context menu. Pasting must update that card and select it in the editor, in the active language.
 4. Close the vertical summary, continue typing and reopen it with F6. All data must be current and no exception should occur. Try text longer than the window height and 150% Windows scaling.
-5. Check `VARS_BAK`: `|` notes, alternatives, categories, search, insertion at the caret and reload after an external edit. Switch V3/AI to check `vars_ai.txt`.
+5. Load a `VARS_BAK` with tokens and categories in non-alphabetical order. Confirm that file order is preserved in the category selector and when filtering by category or search. Check `|` notes, alternatives, insertion at the caret and reload after an external edit. Switch V3/AI to check `vars_ai.txt`.
 6. Delete a token from a translation and check the warning, then restore it. Mark a translation intentionally empty and verify the summary and JSON save.
 7. Index a translation folder with identical and conflicting candidates. Suggestions must allow a choice; bulk completion must leave conflicts for review and preserve existing translations.
 8. Start autoplay, then type, open Replace or Suggestions, or open a summary-card menu: navigation must stop before editing. Check pause, resume, stop and end of file.
-9. Open F7. Load your own assets, choose a background and sprite, and try TTF/OTF fonts, CLT tags and sizes. Copy/save a PNG, inspect the saved file and confirm the original assets remain externally editable.
+9. Open F7. Type a line with a variable immediately after literal `\n`. The image should stay steady while editing. Press **↻** and confirm the second line displays the resolved value. Edit again and copy/save a PNG from the preview, then confirm the result contains the latest text. Try TTF/OTF fonts, CLT tags, backgrounds and sprites using your own assets.
 10. Check WAV and TTS playback with an installed voice, language selection, stop and preview reopening. Translation text must remain editable when audio devices or assets are unavailable.
 11. Open STX+WRD files with nonsequential IDs: character, expression and voice must match. Save JSON and then PO to verify metadata preservation.
 12. Save and reopen multilingual PO/VO/XLSX projects. Check `.bak`, canceled saves and conflicts when another editor modifies the open file. Use copies of working files for these checks.
@@ -40,5 +40,6 @@ This checklist describes checks to perform on Windows. The Linux test runner ver
 32. Load an external font explicitly, including a nondefault Humming weight. Replace that active file and Reload: the active font must be reread. A normal reload must not switch a selected weight merely because another default face remains present. Keep a valid current font when a requested file cannot be loaded.
 33. Render a valid image, then replace its selected sprite or background with invalid PNG data. Attempt Save PNG to a new path and Copy Image: the old frame must not be exported, no success message should replace the render error, and an existing clipboard image must remain unchanged. Restore the valid asset and retry.
 34. Choose a different asset root from the preview, then import sprites from the main editor: files must go into the newly selected root. Check automatic dictionary discovery follows the shared root, while an explicitly selected dictionary stays selected.
+35. From the middle of a document, double-click Next and then double-click Previous, with each pair less than 200 ms apart. Each pair must move by one dialogue. Verify that clicks spaced farther apart, an immediate reversal of direction and repeated keyboard navigation all work.
 
 Known limits: rendering still requires native comparison; PO plurals and non-UTF-8 declarations are unsupported; STX supports one table; `.xls` is unsupported; XLSX translation formula cells are protected. Unknown WRD opcodes are rejected before partial metadata can be applied.

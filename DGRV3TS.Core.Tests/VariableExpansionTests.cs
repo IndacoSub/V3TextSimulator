@@ -91,6 +91,34 @@ internal static class VariableExpansionTests
         Equal(content, File.ReadAllText(path));
     }
 
+    public static void RunEscapedLineBreaks(string root)
+    {
+        var path = Path.Combine(root, "invented-dictionary-line-breaks.txt");
+        File.WriteAllText(path, """
+            // Frasi
+            VAR_MESSAGE, Prima\nVAR_FRUIT
+            // Termini
+            VAR_FRUIT, mela : pera
+            MAKE_FRAME(ITEM), [titolo\nITEM]
+            """);
+        var catalog = VariableCatalog.Load(path);
+        Equal("VAR_MESSAGE,VAR_FRUIT,MAKE_FRAME(ITEM)", string.Join(",", catalog.Variables.Select(v => v.Token)));
+        Equal(@"Testo\nmela", catalog.Resolve(@"Testo\nVAR_FRUIT"));
+        Equal("Testo\nmela", catalog.Resolve("Testo\nVAR_FRUIT"));
+        Equal(@"mela\r\nmela", catalog.Resolve(@"VAR_FRUIT\r\nVAR_FRUIT"));
+        Equal(@"Prima\npera", catalog.Resolve("VAR_MESSAGE", alternate: true));
+        Equal(@"Testo\n[titolo\nmela]", catalog.Resolve(@"Testo\nMAKE_FRAME(VAR_FRUIT)"));
+        Equal(@"Testo\\nVAR_FRUIT", catalog.Resolve(@"Testo\\nVAR_FRUIT"));
+        Equal(@"Testo\\\nmela", catalog.Resolve(@"Testo\\\nVAR_FRUIT"));
+        Equal(@"Testo\nVAR_FRUIT2", catalog.Resolve(@"Testo\nVAR_FRUIT2"));
+        Equal("Testo\nmela", PreviewTextRules.Prepare(catalog.Resolve(@"Testo\nVAR_FRUIT"), "DR", "").Text);
+
+        var tokens = catalog.Variables.Select(v => v.Token);
+        Equal(0, TranslationTools.Validate("Text\nMAKE_FRAME(VAR_FRUIT)", @"Testo\nMAKE_FRAME(VAR_FRUIT)", tokens).Count);
+        Equal(2, TranslationTools.Validate(@"Text\nMAKE_FRAME(VAR_FRUIT)", "Testo", tokens).Count);
+        Equal(0, TranslationTools.Validate(@"Text\\nVAR_FRUIT", "Testo", tokens).Count);
+    }
+
     private static void Equal<T>(T expected, T actual)
     {
         if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"Expected [{expected}], actual [{actual}]");

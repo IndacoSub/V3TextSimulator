@@ -39,9 +39,9 @@ internal sealed class DialoguePreviewWindow : Form
     private FontFamily family = FontFamily.GenericSansSerif;
     private bool ownsFamily;
     private FontStyle selectedStyle = FontStyle.Regular;
-    private bool useOriginalLanguage;
+    private readonly Func<(string Text, bool SourceLanguage)> getDialogueText;
     private MediaAssets assets = new(AppContext.BaseDirectory);
-    private string text = "", speaker = "", expression = "", voice = "", origin = "", original = "";
+    private string speaker = "", expression = "", voice = "", origin = "";
     private PreviewFileVersion? loadedDefaultFont;
     private string? activeFontFile;
     private PreviewFileVersion? activeFontVersion;
@@ -53,8 +53,9 @@ internal sealed class DialoguePreviewWindow : Form
     public event Action<string>? GameChanged;
     public event Action<string>? AssetRootChanged;
 
-    public DialoguePreviewWindow()
+    public DialoguePreviewWindow(Func<(string Text, bool SourceLanguage)> getDialogueText)
     {
+        this.getDialogueText = getDialogueText;
         Text = "Anteprima grafica — V3 Text";
         Size = new Size(960, 650);
         MinimumSize = new Size(480, 300);
@@ -121,7 +122,7 @@ internal sealed class DialoguePreviewWindow : Form
                 }
             });
         };
-        renderTimer.Tick += (_, _) => { renderTimer.Stop(); Render(); };
+        renderTimer.Tick += (_, _) => Render();
         SetDefaultFamily();
         ReloadAssets();
     }
@@ -150,16 +151,13 @@ internal sealed class DialoguePreviewWindow : Form
         if (games.SelectedIndex != index) games.SelectedIndex = index;
     }
 
-    public void SetDialogue(string text, string speaker, string expression, string voice, string origin = "", string original = "", bool sourceLanguage = false)
+    public void SetDialogue(string speaker, string expression, string voice, string origin)
     {
         var changed = this.voice != voice || this.speaker != speaker;
-        this.text = text ?? "";
         this.speaker = speaker ?? "";
         this.expression = expression ?? "";
         this.voice = voice ?? "";
         this.origin = origin ?? "";
-        this.original = original ?? "";
-        useOriginalLanguage = sourceLanguage;
         if (changed) StopAudio();
         QueueRender();
     }
@@ -249,7 +247,8 @@ internal sealed class DialoguePreviewWindow : Form
                 speech = Activator.CreateInstance(type) ?? throw new NotSupportedException("Impossibile inizializzare la sintesi vocale.");
                 defaultSpeechVoice = ((dynamic)speech).Voice;
             }
-            var culture = CultureInfo.GetCultureInfo(useOriginalLanguage ? "en-US" : language.Text.Trim());
+            var (text, sourceLanguage) = getDialogueText();
+            var culture = CultureInfo.GetCultureInfo(sourceLanguage ? "en-US" : language.Text.Trim());
             dynamic synthesizer = speech;
             var preferred = Game == "DR" ? VoiceProfile.ForSpeaker(speaker, origin) : null;
             var attributes = "Language=" + culture.LCID.ToString("X", CultureInfo.InvariantCulture);
@@ -421,9 +420,10 @@ internal sealed class DialoguePreviewWindow : Form
         renderTimer.Start();
     }
 
-    private bool Render()
+    public bool Render()
     {
         if (IsDisposed) return false;
+        renderTimer.Stop();
         return Safe(() =>
         {
             var image = new Bitmap(1280, 720, PixelFormat.Format32bppArgb);
@@ -479,7 +479,7 @@ internal sealed class DialoguePreviewWindow : Form
                     using var nameBrush = new SolidBrush(Color.FromArgb(103, 224, 206));
                     graphics.DrawString(speaker, nameFont, nameBrush, 260, 530);
                 }
-                var content = PreviewTextRules.Prepare(text, Game, backgroundName);
+                var content = PreviewTextRules.Prepare(getDialogueText().Text, Game, backgroundName);
                 DrawText(graphics, content.Text, bounds, profile.DarkText ? Color.Black : Color.White,
                     profile.NewlineHeight, content.AutoTranslated);
                 var old = picture.Image;

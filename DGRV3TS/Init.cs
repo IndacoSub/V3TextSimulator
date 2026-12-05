@@ -1,10 +1,13 @@
-using System.Text;
+using System.Runtime.InteropServices;
 using DGRV3TS.Core;
 
 namespace DGRV3TS;
 
 internal sealed partial class Operations
 {
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int GetMessageTime();
+
     private void InitializeWorkspace(string? initialPath)
     {
         BindCommands();
@@ -41,7 +44,7 @@ internal sealed partial class Operations
             ["Help"] = ShowHelp, ["GoToLine"] = () => SelectIndex((int)_line.Value - 1),
             ["FindNext"] = FindNext, ["StartAutoplay"] = StartAutoplay,
             ["PauseAutoplay"] = PauseAutoplay, ["StopAutoplay"] = StopActivities,
-            ["CopySource"] = CopySource, ["UpdatePreview"] = UpdatePreview,
+            ["CopySource"] = CopySource, ["RefreshPreview"] = RefreshPreview,
             ["InsertVariable"] = InsertVariable, ["CopyVariableToken"] = () => CopyVariable(""),
             ["CopyVariableValue"] = () =>
             {
@@ -55,6 +58,9 @@ internal sealed partial class Operations
             ["ToggleView"] = () => SetExtendedView(!_extendedView)
         };
 
+        const uint duplicateClickWindowMs = 200;
+        (string Command, uint Time)? lastNavigationClick = null;
+
         void Dispatch(object? sender, EventArgs args)
         {
             var command = sender switch { Control c => c.Tag as string, ToolStripItem i => i.Tag as string, _ => null };
@@ -63,6 +69,18 @@ internal sealed partial class Operations
             {
                 _status.Text = "Indicizzazione in corso. Premi Stop per annullarla prima di cambiare documento.";
                 return;
+            }
+            if (command is "Previous" or "Next")
+            {
+                if (sender is Button && args is MouseEventArgs { Button: MouseButtons.Left })
+                {
+                    // Measure when Windows received the click, even if the UI was busy.
+                    var time = unchecked((uint)GetMessageTime());
+                    if (lastNavigationClick is { } last && last.Command == command &&
+                        unchecked(time - last.Time) <= duplicateClickWindowMs) return;
+                    lastNavigationClick = (command, time);
+                }
+                else lastNavigationClick = null;
             }
             // One route for manual actions: modal dialogs and navigation cannot race autoplay.
             if (command is not "StartAutoplay" and not "PauseAutoplay") StopAutoplay();
@@ -127,10 +145,14 @@ internal sealed partial class Operations
         _translation.TextChanged += (_, _) =>
         {
             if (_binding || Current is not { } entry) return;
+            var statusChanged = !_document.IsDirty || !IsTranslated(entry);
             _document.UpdateTranslation(entry, Normalize(_translation.Text));
-            _vertical?.RefreshEntry(entry);
-            UpdateChecks(); UpdatePreview(); UpdateStatus();
+            if (statusChanged) UpdateStatus();
+            _pendingCardEntry = entry;
+            _editFeedback.Stop();
+            _editFeedback.Start();
         };
+        _editFeedback.Tick += (_, _) => RefreshEditFeedback();
         _language.SelectedIndexChanged += (_, _) =>
         {
             if (_binding || _language.SelectedIndex < 0) return;
@@ -215,7 +237,7 @@ internal sealed partial class Operations
         "V3 Text — riscrittura della versione v25\n\n" +
         "La finestra principale serve per tradurre: originale, textbox e variabili esterne.\n" +
         "F6 apre il riepilogo verticale separato: originale e traduzione di tutte le battute. Clic per selezionare, tasto destro per copia/incolla.\n" +
-        "F7 apre l'anteprima grafica separata con sfondi, sprite, font, audio e screenshot.\n\n" +
+        "F7 apre l'anteprima grafica separata con sfondi, sprite, font, audio e screenshot. Premi ↻ per aggiornare l'immagine dopo aver modificato il testo.\n\n" +
         "Ctrl+S salva; il file precedente viene conservato in .bak. JSON mantiene il progetto completo.\n" +
         "Ctrl+↑/↓ cambia battuta; F8 cerca la prossima da tradurre. Ctrl+Z/Ctrl+Y agiscono nella textbox corrente.\n" +
         "La memoria riusa traduzioni esistenti, senza servizi esterni. I conflitti vengono mostrati per scegliere.\n\n" +

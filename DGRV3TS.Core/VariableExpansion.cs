@@ -67,12 +67,13 @@ public sealed partial class VariableCatalog
         // Limits are guards against malformed/cyclic dictionaries, not a three-pass expansion rule.
         // Keep the unresolved source expression whenever a guard is reached.
         if (depth >= 128 || state.RemainingExpansions <= 0 || text.Length > 1_000_000) return text;
+        var tokenText = GameTextEscapes.MaskLineBreaks(text);
         var result = new StringBuilder(text.Length);
         for (var position = 0; position < text.Length;)
         {
             string replacement;
             int length;
-            if (TryMatchMacro(text, position, out var macro, out var opening))
+            if (TryMatchMacro(tokenText, position, out var macro, out var opening))
             {
                 var closing = ClosingParenthesis(text, opening);
                 if (closing < 0) { result.Append(text.AsSpan(position)); break; }
@@ -96,7 +97,7 @@ public sealed partial class VariableCatalog
                     }
                 }
             }
-            else if (MatchVariable(text, position) is { } matched)
+            else if (MatchVariable(tokenText, position) is { } matched)
             {
                 length = matched.Token.Length;
                 var body = alternate ? matched.AlternateValue ?? matched.Value : matched.Value;
@@ -126,12 +127,13 @@ public sealed partial class VariableCatalog
     private static string? SubstituteParameter(string body, string parameter, string argument)
     {
         if (body.Length > 1_000_000) return null;
+        var tokenText = GameTextEscapes.MaskLineBreaks(body);
         var result = new StringBuilder();
         for (var position = 0; position < body.Length;)
         {
             var end = position + parameter.Length;
-            if (end <= body.Length && body.AsSpan(position, parameter.Length).SequenceEqual(parameter.AsSpan())
-                && (position == 0 || !IsWord(body[position - 1])) && (end == body.Length || !IsWord(body[end])))
+            if (end <= body.Length && tokenText.AsSpan(position, parameter.Length).SequenceEqual(parameter.AsSpan())
+                && (position == 0 || !IsWord(tokenText[position - 1])) && (end == body.Length || !IsWord(tokenText[end])))
             {
                 if (result.Length + argument.Length > 1_000_000) return null;
                 result.Append(argument);
@@ -171,6 +173,7 @@ public sealed partial class VariableCatalog
 
     private IEnumerable<string> References(string text)
     {
+        text = GameTextEscapes.MaskLineBreaks(text);
         for (var position = 0; position < text.Length; position++)
         {
             if (TryMatchMacro(text, position, out var macro, out _))

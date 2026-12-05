@@ -806,7 +806,7 @@ internal sealed partial class Operations
         _suggestButton.AccessibleName = "Suggerimenti…";
         _suggestButton.TabIndex = 13;
         _refreshPreviewButton.Text = "↻";
-        _refreshPreviewButton.Tag = "UpdatePreview";
+        _refreshPreviewButton.Tag = "RefreshPreview";
         _refreshPreviewButton.AutoSize = true;
         _refreshPreviewButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         _refreshPreviewButton.MinimumSize = new Size(34, 31);

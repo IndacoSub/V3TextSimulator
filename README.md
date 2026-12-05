@@ -18,7 +18,7 @@ The project is licensed under the **GNU General Public License v3.0 (GPL v3.0)**
 | **Separate vertical summary (`F6`)** | A scrollable overview of every dialogue in the file, showing its ID, speaker, original and translation together. Click a card to select that dialogue in the editor; right-click to copy or paste a translation. |
 | **Separate graphics preview (`F7`)** | A landscape window with backgrounds, sprites, text styling, fonts, audio and screenshots. Game assets are not required to translate. |
 
-The vertical summary opens when a document is loaded. It can be closed and reopened, follows the selected translation language, updates while you type and preserves the scroll position. Cards distinguish an intentionally empty translation from an untranslated dialogue.
+The vertical summary opens when a document is loaded. It can be closed and reopened, follows the selected translation language, updates after a brief pause in typing and preserves the scroll position. Cards distinguish an intentionally empty translation from an untranslated dialogue.
 
 ### Simple and extended views
 
@@ -26,7 +26,7 @@ The vertical summary opens when a document is loaded. It can be closed and reope
 
 Simple view hides the original pane, variable Insert/Load/Reload buttons, Copy Original, Suggestions and the search/autoplay toolbar (query, Find Next, untranslated filter, Replace, Play/Resume, Pause, Stop and seconds). The variable list, its filter and categories remain visible; double-click and its context menu remain available. Hidden commands are still accessible through menus or extended view. `Ctrl+F` opens extended view before focusing text search. Placeholder warnings remain available in the status bar; clicking the warning count expands their details.
 
-The main window's **Dialogues** and **Preview** buttons reopen the respective secondary windows. The preview opens smaller and can be resized down to 480×300; its zoom does not change the 1280×720 rendering/screenshot canvas.
+The main window's **Dialogues** and **Preview** buttons reopen the respective secondary windows. While editing a dialogue, press **↻** next to **Preview** to redraw the image with the current text. Changing dialogue or preview options also redraws it. The preview can be resized down to 480×300, and the rendering/screenshot canvas stays at 1280×720.
 
 The preview image is the bottommost content of its window, with controls and status above it. It keeps its proportions and aligns to the bottom when resized; any unused vertical space appears above the image.
 
@@ -127,7 +127,7 @@ MAKE_REPEAT(MY_ARG), MY_ARG / MY_ARG
 
 The context menu can copy tokens and values, show alternate values and entry information, and copy or insert lowercase (`_MN`) and uppercase (`_MS`) variants. Existing external definitions take precedence. When no definition exists, a variant can be generated for the current session, preserving the original v25 convenience. Generated variants do not change the external dictionary and are cleared on reload. **Remove from list** hides an entry from the current list without deleting its file definition.
 
-Variables are resolved recursively, including variables inside other definitions. The selected main/alternate convention applies throughout the expansion, even when an outer variable only has one value. Whole-token matching prevents a short variable name from changing a longer one.
+The category selector and variable list follow the order in the dictionary file. Variables are resolved recursively, including variables inside other definitions and immediately after a line break or a literal `\n`. The selected main/alternate convention applies throughout the expansion, even when an outer variable only has one value. Whole-token matching prevents a short variable name from changing a longer one.
 
 `MAKE_NAME(PARAMETER), template` defines a template with one text argument. The parameter is replaced as a whole identifier. Arguments may contain variables, commas, ordinary balanced parentheses and other MAKE calls, including another call to the same MAKE. In the invented example above, `MAKE_BORDER(MAKE_REPEAT(VAR_ORCHARD_LABEL))` displays `[Sweet apricot / Sweet apricot]`. Templates can also appear inside variable definitions and can have alternate values using ` : `. For case variants, pass the desired `_MN`/`_MS` variable as the MAKE argument.
 

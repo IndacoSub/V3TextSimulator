@@ -48,7 +48,9 @@ internal sealed partial class Operations
     private void BindCatalog()
     {
         _category.Items.Clear(); _category.Items.Add("Tutte le categorie");
-        foreach (var c in _catalog.Variables.Select(v => v.Category).Distinct().OrderBy(s => s)) _category.Items.Add(c);
+        var categories = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var variable in _catalog.Variables)
+            if (categories.Add(variable.Category)) _category.Items.Add(variable.Category);
         _category.SelectedIndex = 0;
         _variableNote.Text = $"{_catalog.Variables.Count} variabili · {_catalog.Warnings.Count} avvisi";
         FilterVariables(); UpdateChecks(); UpdatePreview();
@@ -57,17 +59,19 @@ internal sealed partial class Operations
     private void FilterVariables()
     {
         var selectedToken = (_variables.SelectedItem as VariableItem)?.Definition.Token;
+        var category = _category.SelectedIndex > 0 ? _category.SelectedItem as string : null;
+        var query = _variableQuery.Text;
+        var alternate = _alternate.Checked;
         _variables.BeginUpdate();
         try
         {
             _variables.Items.Clear();
             foreach (var item in _catalog.Variables
-                .Where(v => !_hiddenVariableTokens.Contains(v.Token) && (_category.SelectedIndex <= 0 || v.Category == _category.SelectedItem?.ToString()))
-                .Select(v => new VariableItem(v, _catalog.Resolve(v.Token, _alternate.Checked)))
-                .Where(v => v.Definition.Token.Contains(_variableQuery.Text, StringComparison.OrdinalIgnoreCase)
-                    || v.DisplayValue.Contains(_variableQuery.Text, StringComparison.OrdinalIgnoreCase)
-                    || v.Definition.Comment.Contains(_variableQuery.Text, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(v => v.Definition.Token, StringComparer.OrdinalIgnoreCase)) _variables.Items.Add(item);
+                .Where(v => !_hiddenVariableTokens.Contains(v.Token) && (category is null || v.Category == category))
+                .Select(v => new VariableItem(v, _catalog.Resolve(v.Token, alternate)))
+                .Where(v => v.Definition.Token.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || v.DisplayValue.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || v.Definition.Comment.Contains(query, StringComparison.OrdinalIgnoreCase))) _variables.Items.Add(item);
             for (int i = 0; i < _variables.Items.Count; i++)
                 if (_variables.Items[i] is VariableItem item && item.Definition.Token == selectedToken) { _variables.SelectedIndex = i; break; }
         }

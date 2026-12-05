@@ -20,6 +20,8 @@ internal sealed partial class Operations : Form
     private readonly HashSet<string> _hiddenVariableTokens = new(StringComparer.Ordinal);
     private string _assetRoot = AppContext.BaseDirectory;
     private readonly System.Windows.Forms.Timer _autoplay = new() { Interval = 3000 };
+    private readonly System.Windows.Forms.Timer _editFeedback = new() { Interval = 200 };
+    private TranslationEntry? _pendingCardEntry;
     private VerticalView? _vertical;
     private DialoguePreviewWindow? _preview;
     private bool _autoplayPaused;
@@ -51,6 +53,7 @@ internal sealed partial class Operations : Form
         {
             _memoryScan?.Cancel();
             _autoplay.Dispose();
+            _editFeedback.Dispose();
             _vertical?.Dispose();
             _preview?.Dispose();
             components?.Dispose();

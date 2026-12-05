@@ -28,8 +28,9 @@ internal sealed partial class Operations
             _displayedLanguage = _document.SelectedLanguage;
         }
         finally { _binding = false; }
+        RefreshEditFeedback();
         _vertical?.SelectEntry(Current, scrollVertical);
-        UpdateChecks(); UpdatePreview(); UpdateStatus();
+        UpdatePreview(); UpdateStatus();
         if (changedSelection && Current is not null && (_voiceOnNavigate || _ttsOnNavigate))
         {
             if (_preview is null) ShowPreview();
@@ -60,6 +61,17 @@ internal sealed partial class Operations
         _checks.Text = issues.Count == 0 ? $"{entry.Translation.EnumerateRunes().Count()} caratteri · nessuna differenza nei segnaposto" : string.Join("  ·  ", issues.Take(3).Select(i => i.Message));
         _validationStatus.Text = issues.Count == 0 ? "" : $"⚠ {issues.Count}";
         _validationStatus.ToolTipText = string.Join(Environment.NewLine, issues.Select(i => i.Message));
+    }
+
+    private void RefreshEditFeedback()
+    {
+        _editFeedback.Stop();
+        if (_pendingCardEntry is { } entry)
+        {
+            _pendingCardEntry = null;
+            _vertical?.RefreshEntry(entry);
+        }
+        UpdateChecks();
     }
 
     private void UpdateStatus()
