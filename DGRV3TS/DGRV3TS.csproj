@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DGRV3TS.Core/DGRV3TS.Core.csproj" />
+    <InternalsVisibleTo Include="DGRV3TS.Windows.Tests" />
   </ItemGroup>
   <ItemGroup>
     <Compile Update="Operations.cs">

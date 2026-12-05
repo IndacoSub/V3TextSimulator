@@ -12,3 +12,14 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet build DGRV3TS.sln -c Release --warnaserror
       - run: dotnet run --project DGRV3TS.Core.Tests -c Release --no-build
+  windows-ui:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build DGRV3TS.sln -c Release --warnaserror
+      - run: dotnet run --project DGRV3TS.Windows.Tests -c Release --no-build
+        timeout-minutes: 2

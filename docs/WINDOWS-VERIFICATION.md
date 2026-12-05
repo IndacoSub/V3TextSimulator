@@ -1,6 +1,8 @@
 # Windows verification of the v25 rewrite
 
-This checklist describes checks to perform on Windows. The Linux test runner verifies formats and logic; it does not execute the native interface or audio checks below.
+The `windows-ui` GitHub Actions job tests dictionary order, manual preview refresh, expansion after an escaped newline and duplicate navigation clicks in WinForms. To run it locally on a Windows desktop with .NET 8, run `dotnet run --project DGRV3TS.Windows.Tests -c Release` from the repository root.
+
+Use the checklist below to verify the remaining Windows workflows, including fonts, artwork and audio.
 
 1. Run `dotnet run --project DGRV3TS -- examples/dialoghi.po`. The main editor must provide textboxes and variables; a separate vertical window must show three cards with original and translation together. Expand the simple view to access the source textbox.
 2. Select a card and translate in the main window. The card must update after a brief typing pause without losing scroll position. Switch dialogue immediately after an edit and confirm the previous card updates and the edit is retained.

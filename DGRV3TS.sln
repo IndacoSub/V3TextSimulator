@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DGRV3TS.Core", "DGRV3TS.Cor
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DGRV3TS.Core.Tests", "DGRV3TS.Core.Tests\DGRV3TS.Core.Tests.csproj", "{17031535-89F1-42B3-9603-F3F7C7E15E83}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DGRV3TS.Windows.Tests", "DGRV3TS.Windows.Tests\DGRV3TS.Windows.Tests.csproj", "{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +29,10 @@ Global
 		{17031535-89F1-42B3-9603-F3F7C7E15E83}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{17031535-89F1-42B3-9603-F3F7C7E15E83}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{17031535-89F1-42B3-9603-F3F7C7E15E83}.Release|Any CPU.Build.0 = Release|Any CPU
+		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{59A1E261-0DBB-4E0D-8ED5-CDA7BAAAA729}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
