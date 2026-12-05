@@ -45,6 +45,7 @@ try
     Test("AutoTL reuses identical text only when recorded explicitly in a PO donor", () => AutoTlRegressionTests.RunIdenticalPoTranslation(folder));
     Test("AutoTL pairs aligned TXT exports with PO originals and accepts new glossary tokens", () => AutoTlRegressionTests.RunPairedTxt(folder));
     Test("AutoTL deduplicates reviewed candidates and retains actual conflicts", () => AutoTlWorkflowTests.CheckConflicts(folder));
+    Test("Explicit AutoTL PO replacements cover duplicate donors and preserve newer versions", () => AutoTlWorkflowTests.CheckPoMemoryReplacements(folder));
     Test("AutoTL rejects reordered PO/TXT pairs with equal row counts", () => AutoTlWorkflowTests.CheckPairedFiles(folder));
     Test("AutoTL preserves glossary tokens and line breaks through PO save and preview", () => AutoTlWorkflowTests.CheckSavedTranslation(folder));
     Test("PO control prefixes are drafts and bare controls stay out of AutoTL", () => PoEditingTests.CheckControlDrafts(folder));

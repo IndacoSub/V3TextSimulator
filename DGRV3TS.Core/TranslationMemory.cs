@@ -216,6 +216,11 @@ public sealed class TranslationMemory
     public IReadOnlyList<TranslationSuggestion> Find(string original, string speaker = "", int language = 0) =>
         Find(original, speaker, language, static _ => true);
 
+    internal IEnumerable<TranslationSuggestion> PoVersions(string original) =>
+        suggestions.TryGetValue(OriginalKey(original, 0), out var candidates)
+            ? candidates.Where(candidate => Path.GetExtension(candidate.SourceFile).Equals(".po", StringComparison.OrdinalIgnoreCase))
+            : [];
+
     internal IReadOnlyList<TranslationSuggestion> Find(string original, string speaker, int language,
         Func<TranslationSuggestion, bool> eligible)
     {

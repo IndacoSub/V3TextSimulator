@@ -37,33 +37,42 @@ internal sealed partial class Operations
         var choices = new AutoTlChoices(this);
         var plans = new Dictionary<string, AutoTlPlan>(comparer);
         var inputsByFolder = new Dictionary<string, (TranslationMemory Memory, IReadOnlyList<string> Tokens)>(comparer);
-        int updated = 0, saved = 0, readWarnings = 0;
+        PoMemoryReplacements? sourceReplacements = null;
+        int updated = 0, saved = 0, rewritten = 0, readWarnings = 0;
         var pendingInEditor = false;
 
         await RunPoBatchAsync("AutoTL su più PO", files, async (path, token) =>
         {
-            var plan = plans[path];
-            plans.Remove(path);
-            if (ReferenceEquals(plan.Document, opened))
+            plans.Remove(path, out var plan);
+            if (comparer.Equals(path, opened.FilePath))
             {
-                var (applied, _) = choices.Apply(plan, cancellationToken: token);
+                var applied = plan is null ? 0 : choices.Apply(plan, cancellationToken: token).Applied;
+                var (replaced, newVersions) = sourceReplacements?.Apply(opened, token) ?? (0, 0);
                 updated += applied;
                 pendingInEditor = opened.IsDirty;
-                if (applied > 0)
+                if (applied + replaced > 0)
                 {
                     _vertical?.SetDocument(opened, Current);
                     SelectIndex(_index);
                 }
-                return null;
+                return NewPoVersionWarning(newVersions);
             }
 
-            var result = await Task.Run(() => SaveTranslatedPo(plan, choices, path, mirror, token), token);
+            var result = await Task.Run(() =>
+            {
+                var document = plan?.Document ?? LoadMemoryPo(path);
+                var applied = plan is null ? 0 : choices.Apply(plan, cancellationToken: token).Applied;
+                var (replaced, warning) = SavePoUpdates(document, applied, sourceReplacements, mirror, token);
+                return (Applied: applied, Replaced: replaced, Warning: warning);
+            }, token);
             updated += result.Applied;
-            if (result.Applied > 0) saved++;
-            return result.ExportWarning;
+            if (result.Applied + result.Replaced > 0) saved++;
+            if (result.Replaced > 0) rewritten++;
+            return result.Warning;
         }, () =>
         {
             var details = $"Battute completate {updated}. PO salvati {saved}.";
+            if (rewritten > 0) details += $" PO della memoria uniformati {rewritten}.";
             if (readWarnings > 0) details += $" Avvisi di lettura {readWarnings}.";
             if (pendingInEditor) details += "\nIl PO aperto è aggiornato nell'editor. Rileggilo e salva.";
             return details;
@@ -99,6 +108,11 @@ internal sealed partial class Operations
             }
             token.ThrowIfCancellationRequested();
             plans.Add(path, plan);
+        }, additionalFiles: () =>
+        {
+            sourceReplacements = choices.PlanPoReplacements(inputsByFolder.Values.Select(input => input.Memory));
+            var selected = files.ToHashSet(comparer);
+            return sourceReplacements.Files.Where(path => !selected.Contains(path)).ToArray();
         });
 
         if (saved > 0) _memory = null;
@@ -119,21 +133,36 @@ internal sealed partial class Operations
         return candidates;
     }
 
-    private static (int Applied, string? ExportWarning) SaveTranslatedPo(AutoTlPlan plan,
-        AutoTlChoices choices, string path, bool mirror, CancellationToken cancellationToken)
+    private static TranslationDocument LoadMemoryPo(string path)
     {
-        var (applied, _) = choices.Apply(plan, cancellationToken: cancellationToken);
-        if (applied == 0) return (0, null);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Dopo la ricerca il PO è diventato un collegamento. Indicizza di nuovo la cartella.");
+        return TranslationDocument.Load(path);
+    }
+
+    private static string? NewPoVersionWarning(int newVersions) => newVersions == 0 ? null
+        : $"Versioni nuove o modificate dopo la ricerca conservate ({newVersions}).";
+
+    private static (int Replaced, string? Warning) SavePoUpdates(TranslationDocument document, int applied,
+        PoMemoryReplacements? sourceReplacements, bool mirror, CancellationToken cancellationToken)
+    {
+        var (replaced, newVersions) = sourceReplacements?.Apply(document, cancellationToken) ?? (0, 0);
+        var warning = NewPoVersionWarning(newVersions);
+        if (applied + replaced == 0) return (0, warning);
 
         cancellationToken.ThrowIfCancellationRequested();
-        plan.Document.Save(path);
+        var path = document.FilePath!;
+        document.Save(path);
         if (mirror)
         {
             try { ExportSavedPo(path, PoTxtPaths.MirroredDestination(path)); }
             catch (Exception error) when (IsBatchFileError(error))
-            { return (applied, $"PO salvato. Esportazione TXT da riprovare. {error.Message}"); }
+            {
+                var exportWarning = $"PO salvato. Esportazione TXT da riprovare. {error.Message}";
+                return (replaced, warning is null ? exportWarning : $"{warning} {exportWarning}");
+            }
         }
-        return (applied, null);
+        return (replaced, warning);
     }
 
     private async void ConvertPoFiles()
@@ -185,7 +214,8 @@ internal sealed partial class Operations
     }
 
     private async Task RunPoBatchAsync(string title, string[] paths, Func<string, CancellationToken, Task<string?>> process,
-        Func<string>? details = null, Func<string, CancellationToken, Task>? prepare = null)
+        Func<string>? details = null, Func<string, CancellationToken, Task>? prepare = null,
+        Func<IReadOnlyList<string>>? additionalFiles = null)
     {
         if (_busy || paths.Length == 0) return;
         using var cancellation = StartFileOperation();
@@ -202,7 +232,9 @@ internal sealed partial class Operations
                     return null;
                 });
             }
+            var otherFiles = cancellation.IsCancellationRequested ? null : additionalFiles?.Invoke();
             var processed = await RunPhase(ready, title, process);
+            if (otherFiles is { Count: > 0 }) await RunPhase(otherFiles, "Aggiornamento dei PO della memoria", process);
 
             if (IsDisposed || _closeAfterOperation) return;
             var summary = $"File elaborati {processed.Count} su {paths.Length}.";

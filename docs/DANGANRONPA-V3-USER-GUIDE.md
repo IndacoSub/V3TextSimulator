@@ -424,6 +424,8 @@ Use **Suggestions** to inspect candidates and source files for the current dialo
 
 Use **AutoTL file…** to fill translations in several selected PO files. Choose a translation when AutoTL finds several valid versions. **Usa traduzione** applies the choice to the current dialogue. **Usa per tutte le occorrenze** applies it to compatible occurrences of the same original that still need translation in the current AutoTL run. The batch saves changed closed files with backups after the choices are made. For the PO already open in the editor, review and save the proposed translations as usual.
 
+Choose **Usa per tutte le occorrenze e sostituisci negli altri file** to standardize the recorded translations of the same original in the scanned POs as well. AutoTL saves changed closed POs with backups, including those outside the batch selection. Versions edited since scanning stay in place and appear in the report. With the TXT mirror option enabled, a saved PO also updates its corresponding TXT.
+
 When a PO has an empty translation with no match on opening, the editor can prefill `<CLT=cltMIND>` or `<CLT=cltSYSTEM>` from the start of the original. The tag is a draft and the dialogue remains untranslated. AutoTL skips standalone tags.
 
 Reused text receives one `<SIGNAL_AutoTL>` marker. The preview hides that marker and any provenance tail, and draws the text in pink. That pink is a review signal, not evidence that the wording is correct. Read the full sentence in context and check tags before accepting it into your deliverable.

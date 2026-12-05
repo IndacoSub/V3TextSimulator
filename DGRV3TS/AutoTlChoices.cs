@@ -13,6 +13,10 @@ internal sealed class AutoTlPlan(TranslationDocument document, IReadOnlyList<str
 internal sealed class AutoTlChoices(Form owner)
 {
     private readonly Dictionary<(string Original, int Language), string> allOccurrences = [];
+    private readonly Dictionary<string, string> poSourceChoices = new(StringComparer.Ordinal);
+
+    internal PoMemoryReplacements PlanPoReplacements(IEnumerable<TranslationMemory> memories) =>
+        PoMemoryReplacements.Plan(memories, poSourceChoices);
 
     internal bool Choose(AutoTlPlan plan, TranslationEntry entry, IReadOnlyList<TranslationSuggestion> suggestions)
     {
@@ -23,14 +27,17 @@ internal sealed class AutoTlChoices(Form owner)
             return true;
         }
 
-        using var dialog = new SuggestionDialog(suggestions, requireSelection: true, original: entry.Original)
+        var isPo = string.Equals(Path.GetExtension(plan.Document.FilePath), ".po", StringComparison.OrdinalIgnoreCase);
+        using var dialog = new SuggestionDialog(suggestions, requireSelection: true, original: entry.Original, canReplaceOtherFiles: isPo)
         {
             Text = $"Traduzioni in conflitto · {Path.GetFileName(plan.Document.FilePath)} · battuta {entry.Id} · {entry.Speaker}"
         };
         if (dialog.ShowDialog(owner) != DialogResult.OK || dialog.SelectedText is not { } selected) return false;
 
         plan.Rows.Add((entry, selected));
-        if (dialog.ApplyToAll) allOccurrences[Key(plan, entry)] = selected;
+        var key = Key(plan, entry);
+        if (dialog.ApplyToAll) allOccurrences[key] = selected;
+        if (dialog.ReplaceOtherFiles) poSourceChoices[key.Original] = selected;
         return true;
     }
 

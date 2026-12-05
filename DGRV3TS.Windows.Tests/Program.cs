@@ -40,6 +40,7 @@ internal static class Program
                     await CheckNavigation(editor);
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: false);
                     await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: true);
+                    await CheckAutomaticReuseOnOpen(folder.FullName, allAutomatic: true, replaceOtherFiles: true);
                     await CheckPoLineBreaksOnSave(folder.FullName);
                     await CheckEmptySuggestions(folder.FullName);
                     await CheckPoBatches(folder.FullName);
@@ -286,11 +287,14 @@ internal static class Program
         Console.WriteLine("PASS duplicate Next and Previous clicks and non-mouse button activation");
     }
 
-    private static async Task CheckAutomaticReuseOnOpen(string fixture, bool allAutomatic)
+    private static async Task CheckAutomaticReuseOnOpen(string fixture, bool allAutomatic, bool replaceOtherFiles = false)
     {
-        var folder = Directory.CreateDirectory(Path.Combine(fixture, allAutomatic ? "po-reuse-complete" : "po-reuse-reviewed")).FullName;
+        var caseName = allAutomatic ? "po-reuse-complete" : "po-reuse-reviewed";
+        if (replaceOtherFiles) caseName += "-with-source-replacement";
+        var folder = Directory.CreateDirectory(Path.Combine(fixture, caseName)).FullName;
         var target = Path.Combine(folder, "working.po");
         var donor = Path.Combine(folder, "glossary-source.po");
+        var alternative = Path.Combine(folder, "other-source.po");
         const string reviewed = "Testo approvato";
         const string reused = "<CLT=cltSYSTEM>Vēn indica VAR_CLOCK_TOWER" + TranslationReuse.Marker;
         File.WriteAllText(Path.Combine(folder, "vars_bak.txt"), "Vēn\nVAR_CLOCK_TOWER, Torre dell'orologio");
@@ -328,7 +332,7 @@ internal static class Program
                 msgid "<CLT=cltSYSTEM>*beep*"
                 msgstr "<CLT=cltSYSTEM>*beep*"
                 """);
-            File.WriteAllText(Path.Combine(folder, "other-source.po"), """
+            File.WriteAllText(alternative, """
                 msgctxt "0020 | plaza | Archivist"
                 msgid "<CLT=cltSYSTEM>Where is the clock tower?"
                 msgstr "<CLT=cltSYSTEM>Indica la torre accanto alla piazza"
@@ -336,6 +340,7 @@ internal static class Program
         }
         var donorBefore = File.ReadAllBytes(donor);
         var targetBefore = File.ReadAllBytes(target);
+        var alternativeBefore = allAutomatic ? File.ReadAllBytes(alternative) : [];
 
         using var editor = new Operations(target);
         editor.Show();
@@ -348,7 +353,7 @@ internal static class Program
             if (!dialog.Visible || dialog.DialogResult != DialogResult.None)
                 throw new InvalidOperationException("The AutoTL conflict dialog accepted a close without a translation choice.");
             var hasCancel = dialog.ControlBox || dialog.CancelButton is not null;
-            Find<Button>(dialog, "_useForAll").PerformClick();
+            Find<Button>(dialog, replaceOtherFiles ? "_useForAllAndReplace" : "_useForAll").PerformClick();
             Equal(false, hasCancel, "Required conflict dialog has no cancel control");
         }
         var translation = Find<RichTextBox>(editor, "_translation");
@@ -358,6 +363,7 @@ internal static class Program
         var expectedStatus = allAutomatic
             ? "AutoTL ha completato tutte le battute. Rileggile prima di salvare."
             : "Memoria automatica: 1 battute riutilizzate; 0 avvisi di lettura.";
+        if (replaceOtherFiles) expectedStatus += " PO della memoria uniformati 1.";
         Equal(expectedStatus, status.Text, "AutoTL completion status");
         if (!File.ReadAllBytes(target).SequenceEqual(targetBefore))
             throw new InvalidOperationException("Opening the editor overwrote the PO before Save.");
@@ -373,11 +379,20 @@ internal static class Program
         {
             Equal("<CLT=cltSYSTEM>*beep*" + TranslationReuse.Marker, saved[2].Translation, "Explicit identical PO translation");
             Equal(reused, saved[3].Translation, "The same choice resolves later occurrences on opening");
+            if (replaceOtherFiles)
+            {
+                Equal(reused, TranslationDocument.Load(alternative).Entries.Single().Translation, "The explicit action rewrites the other PO");
+                Equal(true, alternativeBefore.SequenceEqual(File.ReadAllBytes(alternative + ".bak")), "The rewritten donor retains its backup");
+                var memory = TranslationMemory.Scan(folder, target);
+                Equal(1, TranslationReuse.FindSuggestions(memory, saved[0], 0, []).Count, "The normalized sources agree on the next scan");
+            }
+            else Equal(true, alternativeBefore.SequenceEqual(File.ReadAllBytes(alternative)), "The regular all-occurrences action leaves the competing PO intact");
         }
         if (!File.ReadAllBytes(donor).SequenceEqual(donorBefore))
             throw new InvalidOperationException("Automatic reuse modified the donor PO.");
-        Console.WriteLine(allAutomatic ? "PASS completed AutoTL invites the user to review before saving"
-            : "PASS opening a PO reuses a glossary token and preserves reviewed translations on save");
+        Console.WriteLine(replaceOtherFiles ? "PASS opening AutoTL can explicitly rewrite competing donor POs"
+            : allAutomatic ? "PASS completed AutoTL invites the user to review before saving"
+                : "PASS opening a PO reuses a glossary token and preserves reviewed translations on save");
     }
 
     private static async Task CheckPoLineBreaksOnSave(string fixture)
@@ -520,6 +535,10 @@ internal static class Program
             msgctxt "0001 | workshop | Guide"
             msgid "The door is open."
             msgstr ""
+
+            msgctxt "0002 | workshop | Guide"
+            msgid "The door is open."
+            msgstr "La porta è aperta."
             """);
         File.WriteAllText(donor, """
             msgid "Where is the map?"
@@ -536,6 +555,8 @@ internal static class Program
             msgstr "<CLT=cltSYSTEM>Solo un esempio."
             """);
         var secondBefore = File.ReadAllBytes(second);
+        var thirdBefore = File.ReadAllBytes(third);
+        var donorBefore = File.ReadAllBytes(donor);
 
         using var editor = new Operations(opened);
         editor.Show();
@@ -559,7 +580,8 @@ internal static class Program
         Equal(written[0].Original, TranslationDocument.Load(liveTxt).Entries[0].Original, "Mirrored TXT retains the original until the draft is translated");
         var savedOpenBytes = File.ReadAllBytes(opened);
 
-        File.WriteAllText(Path.Combine(folder, "new-donor.po"), """
+        var chosenDonor = Path.Combine(folder, "new-donor.po");
+        File.WriteAllText(chosenDonor, """
             msgid "<CLT=cltMIND>Inspect the lantern."
             msgstr "<CLT=cltMIND>Esamina la lanterna."
 
@@ -570,6 +592,7 @@ internal static class Program
             msgid "Which switch?"
             msgstr "Quale leva?"
             """);
+        var chosenBefore = File.ReadAllBytes(chosenDonor);
         Equal(true, Find<Button>(editor, "_translatePoFilesButton").Enabled, "Batch AutoTL button");
         var report = CloseMessageBox(editor, "AutoTL su più PO");
         var resolve = ResolveBatchConflicts();
@@ -583,13 +606,22 @@ internal static class Program
         Equal("Tieni la lanterna.", written[3].Translation, "Batch AutoTL retained reviewed work");
         Equal("Quale leva?" + TranslationReuse.Marker, written[4].Translation, "A choice for one occurrence was used");
         Equal("Quale interruttore?" + TranslationReuse.Marker, written[5].Translation, "A single-occurrence choice did not override the next choice");
-        Equal("L'uscio è aperto.", written[6].Translation, "The shared choice retained a reviewed occurrence of the same original");
+        Equal(repeated, written[6].Translation, "Explicit replacement extends to populated versions indexed in a selected PO");
         var thirdRows = TranslationDocument.Load(third).Entries;
         Equal(expected, thirdRows[0].Translation, "Batch AutoTL processed the second closed PO");
         Equal(repeated, thirdRows[1].Translation, "The later shared choice also updated an earlier eligible occurrence");
+        Equal(repeated, thirdRows[2].Translation, "The selected PO also gets its previously populated variant replaced");
         Equal(true, secondBefore.SequenceEqual(File.ReadAllBytes(second + ".bak")), "Batch PO backup");
+        Equal(true, thirdBefore.SequenceEqual(File.ReadAllBytes(third + ".bak")), "Selected PO gets one save and keeps its original backup");
         Equal(repeated, TranslationDocument.Load(Path.Combine(txtRoot, "chapter2", "third.txt")).Entries[1].Original,
             "The same batch mirrored the saved PO");
+        var donorRows = TranslationDocument.Load(donor).Entries;
+        Equal(repeated, donorRows[1].Translation, "The competing PO outside the selection is rewritten on disk");
+        Equal("Quale interruttore?", donorRows[2].Translation, "A single-occurrence choice did not rewrite the other PO");
+        Equal(true, donorBefore.SequenceEqual(File.ReadAllBytes(donor + ".bak")), "The unselected PO has a backup");
+        Equal(true, chosenBefore.SequenceEqual(File.ReadAllBytes(chosenDonor)), "Existing copies of the chosen version are left intact");
+        Equal(repeated, TranslationDocument.Load(Path.Combine(txtRoot, "chapter2", "donor.txt")).Entries[1].Original,
+            "The rewritten PO outside the selection also gets mirrored");
         Equal("<CLT=cltMIND>Esamina la lanterna." + TranslationReuse.Marker, edit.Text, "Batch refreshed the open draft");
         Equal(true, savedOpenBytes.SequenceEqual(File.ReadAllBytes(opened)), "The already open PO stayed in the editor until Save");
         save.PerformClick();
@@ -611,12 +643,12 @@ internal static class Program
 
         async Task ResolveBatchConflicts()
         {
-            await ChooseConflict("The door is open.", "Il portone è aperto.", forAll: true);
-            await ChooseConflict("Which switch?", "Quale leva?", forAll: false);
-            await ChooseConflict("Which switch?", "Quale interruttore?", forAll: false);
+            await ChooseConflict("The door is open.", "Il portone è aperto.", replaceOtherFiles: true);
+            await ChooseConflict("Which switch?", "Quale leva?");
+            await ChooseConflict("Which switch?", "Quale interruttore?");
         }
 
-        async Task ChooseConflict(string original, string candidate, bool forAll)
+        async Task ChooseConflict(string original, string candidate, bool replaceOtherFiles = false)
         {
             SuggestionDialog? dialog = null;
             await WaitFor(() => (dialog = Application.OpenForms.OfType<SuggestionDialog>()
@@ -636,7 +668,7 @@ internal static class Program
             }
             finally
             {
-                var button = forAll ? Find<Button>(popup, "_useForAll") : popup.AcceptButton!;
+                var button = replaceOtherFiles ? Find<Button>(popup, "_useForAllAndReplace") : popup.AcceptButton!;
                 button.PerformClick();
             }
         }

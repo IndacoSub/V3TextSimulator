@@ -69,16 +69,18 @@ internal sealed partial class Operations
         _automaticMemoryScan = true;
         using var cancellation = StartFileOperation();
         var language = openedDocument.SelectedLanguage;
-        var isPo = string.Equals(Path.GetExtension(openedDocument.FilePath), ".po", StringComparison.OrdinalIgnoreCase);
+        var path = openedDocument.FilePath!;
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var isPo = Path.GetExtension(path).Equals(".po", StringComparison.OrdinalIgnoreCase);
+        var mirror = _mirrorTxtItem.Checked;
         var choices = new AutoTlChoices(this);
         AutoTlPlan? plan = null;
+        int changed = 0, rewritten = 0;
         try
         {
             var memory = _memory;
             if (memory is null)
             {
-                var path = openedDocument.FilePath!;
-                var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
                 _status.Text = "Ricerca automatica delle traduzioni nella cartella del documento…";
                 memory = await Task.Run(() => TranslationMemory.Scan(directory, path, cancellation.Token), cancellation.Token);
             }
@@ -96,17 +98,43 @@ internal sealed partial class Operations
                 if (!choices.Choose(plan, entry, suggestions)) break;
             }
             cancellation.Token.ThrowIfCancellationRequested();
-            var (changed, prefilled) = choices.Apply(plan, prefillPo: isPo);
+            (changed, var prefilled) = choices.Apply(plan, prefillPo: isPo);
+            var sourceReplacements = choices.PlanPoReplacements([memory]);
+            var writeWarnings = new List<string>();
+            if (sourceReplacements.Files.Count > 0)
+            {
+                _memory = null;
+                foreach (var source in sourceReplacements.Files)
+                {
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    var name = Path.GetFileName(source);
+                    _status.Text = $"Aggiornamento dei PO della memoria · {name}";
+                    try
+                    {
+                        var result = await Task.Run(() => SavePoUpdates(LoadMemoryPo(source), 0, sourceReplacements, mirror, cancellation.Token),
+                            cancellation.Token);
+                        if (result.Replaced > 0) rewritten++;
+                        if (result.Warning is { } warning) writeWarnings.Add($"{name} · {warning}");
+                    }
+                    catch (Exception error) when (IsBatchFileError(error)) { writeWarnings.Add($"{name} · {error.Message}"); }
+                }
+                _memory = await Task.Run(() => TranslationMemory.Scan(directory, path, cancellation.Token), cancellation.Token);
+            }
             var summary = $"Memoria automatica: {changed} battute riutilizzate; {memory.Warnings.Count} avvisi di lettura.";
             if (prefilled > 0) summary += $" Tag iniziali inseriti in {prefilled} battute da tradurre.";
             ReportAutoTlStatus(openedDocument, changed, summary);
+            if (rewritten > 0) _status.Text += $" PO della memoria uniformati {rewritten}.";
+            if (writeWarnings.Count > 0)
+                MessageBox.Show(this, string.Join("\n", writeWarnings.Take(20)), "Avvisi aggiornamento memoria",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             if (!IsDisposed && ReferenceEquals(openedDocument, _document))
             {
-                var changed = plan is null ? 0 : choices.Apply(plan, prefillPo: isPo).Applied;
+                if (plan is not null) changed += choices.Apply(plan, prefillPo: isPo).Applied;
                 _status.Text = $"Ricerca automatica annullata. {changed} modifiche conservate nell'editor.";
+                if (rewritten > 0) _status.Text += $" PO della memoria uniformati {rewritten}.";
             }
         }
         catch (Exception error) when (error is not OutOfMemoryException and not StackOverflowException)

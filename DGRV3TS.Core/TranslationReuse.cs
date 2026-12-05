@@ -53,7 +53,7 @@ public static class TranslationReuse
     public static string PrepareTranslation(string text)
     {
         var body = CleanCandidateText(text);
-        if (string.IsNullOrWhiteSpace(body) || body.Contains("[EMPTY_LINE]", StringComparison.Ordinal) || IsBareControl(body))
+        if (!IsReusableCandidateText(body))
             throw new ArgumentException("Il suggerimento non contiene una traduzione utilizzabile.", nameof(text));
         return body + Marker;
     }
@@ -103,8 +103,7 @@ public static class TranslationReuse
                 var text = CleanCandidateText(s.Text);
                 // A PO donor is indexed from a populated msgstr, including intentionally identical translations.
                 var explicitPoTranslation = Path.GetExtension(s.SourceFile).Equals(".po", StringComparison.OrdinalIgnoreCase);
-                return !string.IsNullOrWhiteSpace(text) && !text.Contains("[EMPTY_LINE]", StringComparison.Ordinal)
-                    && !IsBareControl(text)
+                return IsReusableCandidateText(text)
                     && (explicitPoTranslation || !string.Equals(sourceWithEscapes, TranslationTools.EscapeLineBreaks(text), StringComparison.Ordinal))
                     && (!requireCompatible || TranslationTools.Validate(source, text, tokens).Count == 0);
             })
@@ -112,5 +111,8 @@ public static class TranslationReuse
             .DistinctBy(s => TranslationTools.EscapeLineBreaks(s.Text), StringComparer.Ordinal).ToArray();
     }
 
-    private static string CleanCandidateText(string text) => TranslationTools.TrimTrailingLineBreaks(CandidateText(text));
+    internal static string CleanCandidateText(string text) => TranslationTools.TrimTrailingLineBreaks(CandidateText(text));
+
+    internal static bool IsReusableCandidateText(string text) => !string.IsNullOrWhiteSpace(text)
+        && !text.Contains("[EMPTY_LINE]", StringComparison.Ordinal) && !IsBareControl(text);
 }

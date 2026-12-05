@@ -56,7 +56,9 @@ internal sealed class SuggestionDialog : Form
     private readonly IReadOnlyList<TranslationSuggestion> _suggestions;
     public string? SelectedText => _list.SelectedIndex < 0 ? null : _suggestions[_list.SelectedIndex].Text;
     public bool ApplyToAll { get; private set; }
-    public SuggestionDialog(IReadOnlyList<TranslationSuggestion> suggestions, bool requireSelection = false, string? original = null)
+    public bool ReplaceOtherFiles { get; private set; }
+    public SuggestionDialog(IReadOnlyList<TranslationSuggestion> suggestions, bool requireSelection = false, string? original = null,
+        bool canReplaceOtherFiles = false)
     {
         _suggestions = suggestions; Text = "Scegli una traduzione esistente"; Size = new Size(760, 480); StartPosition = FormStartPosition.CenterParent;
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = original is null ? 3 : 4, Padding = new Padding(16) };
@@ -68,7 +70,8 @@ internal sealed class SuggestionDialog : Form
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 84));
             panel.Controls.Add(source, 0, row++);
         }
-        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 45)); panel.RowStyles.Add(new RowStyle(SizeType.Percent, 55)); panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 45)); panel.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, canReplaceOtherFiles ? 76 : 40));
         foreach (var s in suggestions) _list.Items.Add($"{Path.GetFileName(s.SourceFile)} · {s.Speaker} · {s.Text.Replace('\n', ' ')}");
         _list.SelectedIndexChanged += (_, _) => _text.Text = SelectedText ?? "";
         _list.DoubleClick += (_, _) => { if (SelectedText is not null) DialogResult = DialogResult.OK; };
@@ -87,6 +90,19 @@ internal sealed class SuggestionDialog : Form
             });
             all.Name = "_useForAll";
             buttons.Controls.Add(all);
+            if (canReplaceOtherFiles)
+            {
+                buttons.SetFlowBreak(all, true);
+                var replace = Ui.Button("Usa per tutte le occorrenze e sostituisci negli altri file", () =>
+                {
+                    if (SelectedText is null) return;
+                    ApplyToAll = true;
+                    ReplaceOtherFiles = true;
+                    DialogResult = DialogResult.OK;
+                });
+                replace.Name = "_useForAllAndReplace";
+                buttons.Controls.Add(replace);
+            }
             ControlBox = false;
             FormClosing += (_, e) =>
             {

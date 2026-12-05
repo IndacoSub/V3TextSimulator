@@ -25,6 +25,46 @@ internal static class AutoTlWorkflowTests
             "Repeated copies of one translation must not win over a different compatible translation.");
     }
 
+    public static void CheckPoMemoryReplacements(string root)
+    {
+        var folder = CreateFolder(root, "po-memory-replacements");
+        const string original = "Look through\nthe window.";
+        const string chosen = "Guarda\ndalla finestra.";
+        const string other = "Dai un'occhiata.";
+        var preferred = WritePo(folder, "preferred", original, chosen);
+        var alternative = WritePo(folder, "alternative", original, other);
+        var duplicate = WritePo(folder, "duplicate", original, other + TranslationReuse.Marker);
+        var edited = WritePo(folder, "edited", original, other);
+        var intentionallyEmpty = WritePo(folder, "empty-line", original, "[EMPTY_LINE]");
+        var differentlyWorded = WritePo(folder, "unrelated", original + " ", other);
+        var plans = PoMemoryReplacements.Plan([TranslationMemory.Scan(folder)], new Dictionary<string, string>
+        {
+            [@"Look through\nthe window."] = chosen
+        });
+        Check(plans.Files.Count == 3 && plans.Files.Contains(alternative) && plans.Files.Contains(duplicate) && plans.Files.Contains(edited),
+            "All copies of the alternative must be planned with the same original and equivalent line break encoding.");
+
+        var changed = TranslationDocument.Load(edited);
+        changed.UpdateTranslation(changed.Entries.Single(), "Revisione in corso.");
+        changed.Save(edited);
+        Check(plans.Apply(changed) == (0, 1) && changed.Entries.Single().Translation == "Revisione in corso.",
+            "Replacements must preserve a version written after scanning.");
+
+        foreach (var target in new[] { alternative, duplicate })
+        {
+            var before = File.ReadAllBytes(target);
+            var document = TranslationDocument.Load(target);
+            Check(plans.Apply(document) == (1, 0), "The recorded variant must be replaced exactly once.");
+            Check(plans.Apply(document) == (0, 0), "A repeated application must leave the chosen version unchanged.");
+            document.Save(target);
+            Check(TranslationDocument.Load(target).Entries.Single().Translation == chosen + TranslationReuse.Marker
+                && before.SequenceEqual(File.ReadAllBytes(target + ".bak")), "Saving rewritten POs must preserve the backup and the chosen text.");
+        }
+
+        foreach (var untouched in new[] { preferred, intentionallyEmpty, differentlyWorded })
+            Check(plans.Apply(TranslationDocument.Load(untouched)) == (0, 0), "Unrelated or already chosen sources must be untouched.");
+    }
+
     public static void CheckPairedFiles(string root)
     {
         var folder = CreateFolder(root, "reordered-exports");
