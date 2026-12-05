@@ -24,6 +24,8 @@ internal sealed partial class Operations : Form
     private TranslationEntry? _pendingCardEntry;
     private VerticalView? _vertical;
     private DialoguePreviewWindow? _preview;
+    private string? _previewRenderedText;
+    private bool _previewPending;
     private bool _autoplayPaused;
     private bool _voiceOnNavigate;
     private bool _ttsOnNavigate;

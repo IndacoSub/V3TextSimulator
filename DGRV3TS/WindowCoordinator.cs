@@ -32,7 +32,17 @@ internal sealed partial class Operations
         if (_preview is null || _preview.IsDisposed)
         {
             _preview = new DialoguePreviewWindow(GetPreviewText);
-            _preview.FormClosed += (_, _) => _preview = null;
+            _preview.FormClosed += (_, _) =>
+            {
+                _preview = null;
+                _previewRenderedText = null;
+                SetPreviewPending(false);
+            };
+            _preview.FrameRendered += () =>
+            {
+                _previewRenderedText = GetRawPreviewText();
+                SetPreviewPending(false);
+            };
             _preview.GameChanged += game => _game.SelectedIndex = game == "AI" ? 1 : 0;
             _preview.AssetRootChanged += root =>
             {
@@ -55,11 +65,23 @@ internal sealed partial class Operations
         _preview?.Render();
     }
 
+    private void SetPreviewPending(bool pending)
+    {
+        if (_previewPending == pending) return;
+        _previewPending = pending;
+        _refreshPreviewButton.BackColor = pending ? Color.FromArgb(255, 230, 156) : Color.White;
+        _refreshPreviewButton.Text = pending ? "↻*" : "↻";
+        var label = pending ? "Aggiorna anteprima: testo modificato" : "Aggiorna anteprima";
+        _refreshPreviewButton.AccessibleName = label;
+        _variableToolTip.SetToolTip(_refreshPreviewButton, label);
+    }
+
+    private string GetRawPreviewText() => Current?.DisplayText(_previewOriginal.Checked) ?? "";
+
     private (string Text, bool SourceLanguage) GetPreviewText()
     {
-        var entry = Current;
-        var text = entry?.DisplayText(_previewOriginal.Checked) ?? "";
-        var sourceLanguage = text.Length >= 5 && text == entry?.Original;
+        var text = GetRawPreviewText();
+        var sourceLanguage = text.Length >= 5 && text == Current?.Original;
         if (_resolve.Checked) text = _catalog.Resolve(text, _alternate.Checked);
         return (text, sourceLanguage);
     }

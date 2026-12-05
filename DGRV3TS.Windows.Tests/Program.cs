@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using DGRV3TS;
+using DGRV3TS.Core;
 
 internal static class Program
 {
@@ -34,7 +35,7 @@ internal static class Program
                 try
                 {
                     CheckVariableOrder(editor);
-                    await CheckPreview(editor);
+                    await CheckPreview(editor, folder.FullName);
                     await CheckNavigation(editor);
                     exitCode = 0;
                 }
@@ -76,7 +77,7 @@ internal static class Program
         }
     }
 
-    private static async Task CheckPreview(Operations editor)
+    private static async Task CheckPreview(Operations editor, string fixture)
     {
         Find<Button>(editor, "_previewButton").PerformClick();
         using var preview = editor.OwnedForms.OfType<DialoguePreviewWindow>().Single();
@@ -85,15 +86,18 @@ internal static class Program
         await WaitFor(() => picture.Image is not null && !ReferenceEquals(picture.Image, openingFrame), "Initial preview render");
         var frame = picture.Image!;
         var originalPixels = Encode(frame);
+        var refresh = Find<Button>(editor, "_refreshPreviewButton");
+        var cleanCaption = refresh.Text;
         var translation = Find<RichTextBox>(editor, "_translation");
         translation.SelectAll();
         translation.SelectedText = @"Testo\nVAR_ZETA";
         await Task.Delay(500);
         if (!ReferenceEquals(frame, picture.Image))
             throw new InvalidOperationException("Text editing rendered a frame before the refresh button was clicked.");
+        if (refresh.Text == cleanCaption) throw new InvalidOperationException("Editing did not mark the preview as pending.");
 
-        var refresh = Find<Button>(editor, "_refreshPreviewButton");
         refresh.PerformClick();
+        Equal(cleanCaption, refresh.Text, "Refresh indicator after rendering");
         var resolvedPixels = Encode(picture.Image!);
         if (resolvedPixels.SequenceEqual(originalPixels))
             throw new InvalidOperationException("The refresh button did not update the image.");
@@ -102,8 +106,47 @@ internal static class Program
         refresh.PerformClick();
         if (!resolvedPixels.SequenceEqual(Encode(picture.Image!)))
             throw new InvalidOperationException(@"The token immediately after \n rendered differently from its resolved value.");
+
+        var assetRoot = Path.Combine(fixture, "preview-assets");
+        var background = Path.Combine(assetRoot, "Graphics", "Backgrounds", "DR", "test-background.png");
+        var sprite = Path.Combine(assetRoot, "Graphics", "Sprites", "DR", "C000_Saiha", "anim001.png");
+        WriteArtwork(background, Color.DarkBlue, new Rectangle(0, 0, 64, 96));
+        WriteArtwork(sprite, Color.Orange, new Rectangle(1, 2, 20, 30));
+        CheckDecodedImages(sprite);
+
+        preview.SetAssetRoot(assetRoot);
+        var controls = preview.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<FlowLayoutPanel>().Single();
+        var backgrounds = controls.Controls.OfType<ComboBox>()
+            .Single(combo => combo.Items.Cast<object>().Any(item => item.ToString() == "test-background"));
+        backgrounds.SelectedIndex = 1;
+        preview.SetDialogue("C000_Saiha", "anim001", "", "");
+        refresh.PerformClick();
+        var artworkFrame = Encode(picture.Image!);
+        if (artworkFrame.SequenceEqual(resolvedPixels)) throw new InvalidOperationException("The selected artwork was not drawn.");
+
+        var spriteTime = File.GetLastWriteTimeUtc(sprite);
+        WriteArtwork(sprite, Color.Gold, new Rectangle(3, 4, 10, 12));
+        File.SetLastWriteTimeUtc(sprite, spriteTime.AddSeconds(3));
+        refresh.PerformClick();
+        var updatedArtworkFrame = Encode(picture.Image!);
+        if (updatedArtworkFrame.SequenceEqual(artworkFrame))
+            throw new InvalidOperationException("The preview did not redraw the externally changed sprite.");
+
+        File.Delete(background);
+        translation.Text = "Pending edit";
+        refresh.PerformClick();
+        if (refresh.Text == cleanCaption) throw new InvalidOperationException("A failed render cleared the pending indicator.");
+        if (!updatedArtworkFrame.SequenceEqual(Encode(picture.Image!)))
+            throw new InvalidOperationException("A failed render replaced the last successful frame.");
+
+        WriteArtwork(background, Color.DarkGreen, new Rectangle(0, 0, 64, 96));
+        translation.Text = "Testo\r\nParola breve";
+        preview.ReloadAssets();
+        Equal(cleanCaption, refresh.Text, "Refresh indicator after reloading");
+        if (updatedArtworkFrame.SequenceEqual(Encode(picture.Image!)))
+            throw new InvalidOperationException("Reload did not redraw the changed artwork.");
         preview.Close();
-        Console.WriteLine("PASS editing leaves the preview steady until refresh, with expansion after an escaped newline");
+        Console.WriteLine("PASS manual refresh indicator, escaped newline and artwork reload");
 
         static byte[] Encode(Image image)
         {
@@ -111,6 +154,37 @@ internal static class Program
             image.Save(png, ImageFormat.Png);
             return png.ToArray();
         }
+    }
+
+    private static void CheckDecodedImages(string path)
+    {
+        using var cache = new PreviewBitmapCache();
+        var (original, bounds) = cache.Get(path, measureBounds: true);
+        Equal(new SpriteRegion(1, 2, 20, 30), bounds, "Original sprite bounds");
+        if (!ReferenceEquals(original, cache.Get(path).Image))
+            throw new InvalidOperationException("An unchanged asset was decoded again.");
+
+        var oldTime = File.GetLastWriteTimeUtc(path);
+        WriteArtwork(path, Color.Purple, new Rectangle(3, 4, 10, 12));
+        File.SetLastWriteTimeUtc(path, oldTime.AddSeconds(3));
+        var (changed, changedBounds) = cache.Get(path, measureBounds: true);
+        if (ReferenceEquals(original, changed)) throw new InvalidOperationException("An external edit reused the old bitmap.");
+        Equal(new SpriteRegion(3, 4, 10, 12), changedBounds, "Updated sprite bounds");
+
+        cache.Clear();
+        if (ReferenceEquals(changed, cache.Get(path).Image))
+            throw new InvalidOperationException("Clearing the cache reused the old bitmap.");
+        Console.WriteLine("PASS bitmap reuse, external edit detection and explicit cache invalidation");
+    }
+
+    private static void WriteArtwork(string path, Color color, Rectangle region)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var bitmap = new Bitmap(64, 96, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        using (var brush = new SolidBrush(color))
+            graphics.FillRectangle(brush, region);
+        bitmap.Save(path, ImageFormat.Png);
     }
 
     private static async Task CheckNavigation(Operations editor)

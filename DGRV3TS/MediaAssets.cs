@@ -84,9 +84,17 @@ internal sealed class MediaAssets
         using var decoded = Image.FromStream(stream, false, true);
         if ((long)decoded.Width * decoded.Height > 64_000_000) throw new InvalidDataException("Immagine troppo grande per l'anteprima.");
         var result = new Bitmap(decoded.Width, decoded.Height, PixelFormat.Format32bppArgb);
-        using var graphics = Graphics.FromImage(result);
-        graphics.DrawImageUnscaled(decoded, 0, 0);
-        return result;
+        try
+        {
+            using var graphics = Graphics.FromImage(result);
+            graphics.DrawImageUnscaled(decoded, 0, 0);
+            return result;
+        }
+        catch
+        {
+            result.Dispose();
+            throw;
+        }
     }
 
     public static SpriteRegion VisibleBounds(Bitmap bitmap)

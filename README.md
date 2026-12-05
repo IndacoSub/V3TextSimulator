@@ -26,7 +26,7 @@ The vertical summary opens when a document is loaded. It can be closed and reope
 
 Simple view hides the original pane, variable Insert/Load/Reload buttons, Copy Original, Suggestions and the search/autoplay toolbar (query, Find Next, untranslated filter, Replace, Play/Resume, Pause, Stop and seconds). The variable list, its filter and categories remain visible; double-click and its context menu remain available. Hidden commands are still accessible through menus or extended view. `Ctrl+F` opens extended view before focusing text search. Placeholder warnings remain available in the status bar; clicking the warning count expands their details.
 
-The main window's **Dialogues** and **Preview** buttons reopen the respective secondary windows. While editing a dialogue, press **↻** next to **Preview** to redraw the image with the current text. Changing dialogue or preview options also redraws it. The preview can be resized down to 480×300, and the rendering/screenshot canvas stays at 1280×720.
+The main window's **Dialogues** and **Preview** buttons reopen the respective secondary windows. While editing, the **↻** button gains a `*` when the displayed text needs a refresh. Press it to redraw with the current text. Changing dialogue or preview options also redraws the image. The preview can be resized down to 480×300, and the rendering/screenshot canvas stays at 1280×720.
 
 The preview image is the bottommost content of its window, with controls and status above it. It keeps its proportions and aligns to the bottom when resized; any unused vertical space appears above the image.
 
@@ -138,6 +138,8 @@ Cycles are reported and unresolved expressions remain visible. Depth, expansion-
 **This repository does not contain game image or sound files. You must provide those yourself.**
 
 By default, all paths below are relative to the executable. To use another asset location, choose the folder containing `Graphics` and `Sound` from the windows/assets menu.
+
+The preview reuses its current background and sprite across redraws. If a replacement file keeps its original size and modification time, use **Ricarica** to load it again.
 
 | Asset | Folder and example |
 | --- | --- |

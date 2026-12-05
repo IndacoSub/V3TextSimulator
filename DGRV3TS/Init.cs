@@ -148,6 +148,8 @@ internal sealed partial class Operations
             var statusChanged = !_document.IsDirty || !IsTranslated(entry);
             _document.UpdateTranslation(entry, Normalize(_translation.Text));
             if (statusChanged) UpdateStatus();
+            if (_preview is { IsDisposed: false } && !_previewOriginal.Checked)
+                SetPreviewPending(entry.DisplayText() != _previewRenderedText);
             _pendingCardEntry = entry;
             _editFeedback.Stop();
             _editFeedback.Start();
