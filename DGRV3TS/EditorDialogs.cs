@@ -55,7 +55,7 @@ internal sealed class SuggestionDialog : Form
     private readonly RichTextBox _text = Ui.Editor(true);
     private readonly IReadOnlyList<TranslationSuggestion> _suggestions;
     public string? SelectedText => _list.SelectedIndex < 0 ? null : _suggestions[_list.SelectedIndex].Text;
-    public SuggestionDialog(IReadOnlyList<TranslationSuggestion> suggestions)
+    public SuggestionDialog(IReadOnlyList<TranslationSuggestion> suggestions, bool requireSelection = false)
     {
         _suggestions = suggestions; Text = "Scegli una traduzione esistente"; Size = new Size(760, 480); StartPosition = FormStartPosition.CenterParent;
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(16) };
@@ -66,9 +66,22 @@ internal sealed class SuggestionDialog : Form
         panel.Controls.Add(_list, 0, 0); panel.Controls.Add(_text, 0, 1);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
         var ok = Ui.Button("Usa traduzione", () => { if (SelectedText is not null) DialogResult = DialogResult.OK; });
-        var cancel = Ui.Button("Annulla", () => DialogResult = DialogResult.Cancel);
-        buttons.Controls.AddRange(new Control[] { ok, cancel }); panel.Controls.Add(buttons, 0, 2);
-        AcceptButton = ok; CancelButton = cancel; Controls.Add(panel);
+        buttons.Controls.Add(ok); panel.Controls.Add(buttons, 0, 2);
+        AcceptButton = ok; Controls.Add(panel);
+        if (requireSelection)
+        {
+            ControlBox = false;
+            FormClosing += (_, e) =>
+            {
+                if (e.CloseReason == CloseReason.UserClosing && DialogResult != DialogResult.OK) e.Cancel = true;
+            };
+        }
+        else
+        {
+            var cancel = Ui.Button("Annulla", () => DialogResult = DialogResult.Cancel);
+            buttons.Controls.Add(cancel);
+            CancelButton = cancel;
+        }
         if (_list.Items.Count > 0) _list.SelectedIndex = 0;
     }
 }

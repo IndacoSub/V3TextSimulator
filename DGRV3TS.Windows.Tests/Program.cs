@@ -309,11 +309,31 @@ internal static class Program
             msgid "The bell is quiet."
             msgstr "Una versione diversa"
             """);
+        if (allAutomatic)
+        {
+            File.WriteAllText(Path.Combine(folder, "other-source.po"), """
+                msgctxt "0020 | plaza | Archivist"
+                msgid "<CLT=cltSYSTEM>Where is the clock tower?"
+                msgstr "<CLT=cltSYSTEM>Indica la torre accanto alla piazza"
+                """);
+        }
         var donorBefore = File.ReadAllBytes(donor);
         var targetBefore = File.ReadAllBytes(target);
 
         using var editor = new Operations(target);
         editor.Show();
+        if (allAutomatic)
+        {
+            await WaitFor(() => Application.OpenForms.OfType<SuggestionDialog>().Any(dialog => dialog.Owner == editor),
+                "Required conflict choice on opening");
+            var dialog = Application.OpenForms.OfType<SuggestionDialog>().Single(dialog => dialog.Owner == editor);
+            dialog.Close();
+            if (!dialog.Visible || dialog.DialogResult != DialogResult.None)
+                throw new InvalidOperationException("The AutoTL conflict dialog accepted a close without a translation choice.");
+            var hasCancel = dialog.ControlBox || dialog.CancelButton is not null;
+            dialog.AcceptButton!.PerformClick();
+            Equal(false, hasCancel, "Required conflict dialog has no cancel control");
+        }
         var translation = Find<RichTextBox>(editor, "_translation");
         var save = Find<Button>(editor, "_saveButton");
         await WaitFor(() => save.Enabled && translation.Text == reused, "Automatic PO reuse on opening");

@@ -89,7 +89,7 @@ internal sealed partial class Operations
                 if (suggestions.Count == 1) selected = suggestions[0].Text;
                 else
                 {
-                    using var dialog = new SuggestionDialog(suggestions)
+                    using var dialog = new SuggestionDialog(suggestions, requireSelection: true)
                     { Text = $"Traduzioni in conflitto · battuta {entry.Id} · {entry.Speaker}" };
                     if (dialog.ShowDialog(this) != DialogResult.OK) break;
                     selected = dialog.SelectedText;
